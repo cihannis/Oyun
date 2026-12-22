@@ -11,5 +11,12 @@ export const icon = {
   refresh: svg('<path d="M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5"/>'),
   hammer: svg('<path d="m13 11-8 8a1.800 1.800 0 0 1-2-2l8-8M9 7l4-4 8 8-3 3-3-3-2 1-4-4z"/>'),
   video: svg('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z" fill="currentColor"/>'),
+  star: '<svg viewBox="0 0 24 24" aria-hidden="true" class="star"><path fill="#ffd23f" stroke="#7a4b00" stroke-width="1.2" stroke-linejoin="round" d="m12 2.500 2.900 6.200 6.700.8-5 4.600 1.300 6.700L12 17.500l-5.900 3.300 1.300-6.700-5-4.600 6.700-.8z"/></svg>',
+  ice: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="#bfe9fb" stroke="#fff" stroke-width="1.500"/><path d="M12 7v10M7.700 9.500l8.600 5M16.300 9.500l-8.600 5" stroke="#3f9cc6" stroke-width="2" stroke-linecap="round"/></svg>',
+  lines: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="9" width="4.400" height="6" rx="1"/><rect x="7.200" y="9" width="4.400" height="6" rx="1"/><rect x="12.400" y="9" width="4.400" height="6" rx="1"/><rect x="17.600" y="9" width="4.400" height="6" rx="1"/></g><path d="M3 5h18M3 19h18" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" opacity=".6"/></svg>',
+  score: svg('<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 5H4.500c0 3 1.500 5 3.800 5M16 5h3.500c0 3-1.500 5-3.800 5M12 13v4M8.500 20h7"/>'),
+  check: svg('<path d="m5 12.500 4.500 4.500L19 7"/>'),
+  window: svg('<path d="M5 21V10a7 7 0 0 1 14 0v11zM12 3v18M5 12h14"/>'),
+  infinity: svg('<path d="M7.500 8.500c-5 0-5 7 0 7 3.500 0 5.500-7 9-7 5 0 5 7 0 7-3.500 0-5.500-7-9-7z"/>'),
   close: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
 };

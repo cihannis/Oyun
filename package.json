@@ -1,5 +1,5 @@
 {
-  "name": "lumablok",
+  "name": "vitrayo",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -12,7 +12,8 @@
     "assets": "node tools/make-assets.mjs",
     "demo": "node tools/make-demo.mjs",
     "kargo": "vite kargo",
-    "test:kargo": "node tests/kargo-e2e.mjs"
+    "test:kargo": "node tests/kargo-e2e.mjs",
+    "levels": "node tools/make-levels.mjs"
   },
   "dependencies": {
     "@capacitor-community/admob": "^8.5.1",

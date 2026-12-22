@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SHAPES, mulberry32, randomPiece } from '../src/core/pieces.js';
-import { N, GEM, emptyBoard, canPlace, fits, fullLines, solvable } from '../src/core/board.js';
+import { N, GEM, ICE, THICK, iceOf, emptyBoard, canPlace, fits, fullLines, solvable } from '../src/core/board.js';
 import { Game, COMBO_GRACE } from '../src/core/game.js';
 
 const shape = (h, wd, n) => SHAPES.findIndex((s) => s.h === h && s.wd === wd && s.cells.length === n);
@@ -120,7 +120,7 @@ test('dağıtım her zaman en az bir hamle bırakır (300 rastgele oyun)', () =>
       const at = opts[Math.floor(rng() * opts.length)];
       const r = g.place(slot, at >> 3, at & 7);
       assert.equal(fullLines(g.state.board).cells.length, 0);
-      if (g.state.tray.every(Boolean)) assert.equal(r.over, false);
+      if (g.state.tray.every(Boolean)) assert.equal(r.status, 'play');
       total++;
     }
   }
@@ -130,4 +130,43 @@ test('dağıtım her zaman en az bir hamle bırakır (300 rastgele oyun)', () =>
 test('boş tahtada üçlü hep çözülebilir', () => {
   const rng = mulberry32(7);
   for (let i = 0; i < 100; i++) assert.ok(solvable(emptyBoard(), [0, 1, 2].map(() => randomPiece(rng))));
+});
+
+const level = (board, goals, moves = 10) => ({ board, goals, moves });
+const adv = (lv, tray) => {
+  const g = new Game(null, mulberry32(4), lv);
+  g.state.tray = tray;
+  return g;
+};
+
+test('macera: kalın buz iki kez, ince buz bir kez kırılır', () => {
+  const b = rowBoard(2);
+  b[0] |= THICK;
+  b[1] |= ICE;
+  const g = adv(level(b, [{ type: 'ice', need: 2 }]), [P(DOT, 1), P(DOT, 1), P(DOT)]);
+  g.place(0, 0, 7);
+  assert.equal(g.state.goals[0].n, 1);
+  assert.equal(iceOf(g.state.board[0]), 1);
+  assert.equal(g.state.board[1], 0);
+  for (let i = 1; i < 7; i++) g.state.board[i] = 1;
+  const r = g.place(1, 0, 7);
+  assert.equal(g.state.goals[0].n, 2);
+  assert.equal(r.status, 'win');
+});
+
+test('macera: hamle biter, +5 hamleyle sürer, yıldız en çok 1 olur', () => {
+  const g = adv(level(emptyBoard(), [{ type: 'lines', need: 5 }], 1), [P(DOT), P(DOT), P(DOT)]);
+  assert.equal(g.place(0, 0, 0).status, 'moves');
+  g.extend();
+  assert.equal(g.state.left, 5);
+  assert.equal(g.status(), 'play');
+  assert.equal(g.stars(), 1);
+});
+
+test('macera: geri alma hamleyi ve hedefi de geri verir', () => {
+  const g = adv(level(rowBoard(2), [{ type: 'lines', need: 2 }], 9), [P(DOT), P(DOT), P(DOT)]);
+  g.place(0, 0, 7);
+  assert.equal(g.state.goals[0].n, 1);
+  g.undo();
+  assert.deepEqual([g.state.goals[0].n, g.state.left], [0, 9]);
 });

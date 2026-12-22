@@ -8,13 +8,13 @@ def keystore = new Properties()
 def keystoreFile = rootProject.file('keystore.properties')
 if (keystoreFile.exists()) keystoreFile.withInputStream { keystore.load(it) }
 def signingValue = { String key, String env -> keystore.getProperty(key) ?: System.getenv(env) }
-def storePath = signingValue('storeFile', 'LUMABLOK_KEYSTORE')
+def storePath = signingValue('storeFile', 'VITRAYO_KEYSTORE')
 
 android {
-    namespace = "com.lumablok.game"
+    namespace = "com.vitrayo.game"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.lumablok.game"
+        applicationId "com.vitrayo.game"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
@@ -31,9 +31,9 @@ android {
         release {
             if (storePath) {
                 storeFile rootProject.file(storePath)
-                storePassword signingValue('storePassword', 'LUMABLOK_STORE_PASSWORD')
-                keyAlias signingValue('keyAlias', 'LUMABLOK_KEY_ALIAS')
-                keyPassword signingValue('keyPassword', 'LUMABLOK_KEY_PASSWORD')
+                storePassword signingValue('storePassword', 'VITRAYO_STORE_PASSWORD')
+                keyAlias signingValue('keyAlias', 'VITRAYO_KEY_ALIAS')
+                keyPassword signingValue('keyPassword', 'VITRAYO_KEY_PASSWORD')
             }
         }
     }

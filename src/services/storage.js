@@ -1,6 +1,6 @@
 import { Preferences } from '@capacitor/preferences';
 
-const KEY = 'lumablok.profile';
+const KEY = 'vitrayo.profile';
 
 export async function read() {
   try {

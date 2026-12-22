@@ -1,14 +1,17 @@
-import { SHAPES, randomPiece } from './pieces.js';
-import { N, emptyBoard, canPlace, fits, fullLines, stamp, clearCells, solvable, colorOf, hasGem } from './board.js';
+import { SHAPES, randomPiece, GEM_CHANCE } from './pieces.js';
+import { N, emptyBoard, canPlace, fits, fullLines, stamp, clearCells, solvable, colorOf, hasGem, iceOf } from './board.js';
 
 export const COMBO_GRACE = 3; // bu kadar hamle temizleme olmazsa kombo biter
 export const PURE_GEMS = 3; // tek renk çizgi ödülü
 export const PURE_SCORE = 200;
 export const CLEAN_SCORE = 300; // tahtayı tamamen boşaltma
+export const EXTRA_MOVES = 5; // macerada "devam et"
+const STAR_CHANCE = 0.4; // yıldız toplama bölümünde parçada yıldız olasılığı
 
 /** Oyunun tamamı düz veri olan `state` içinde yaşar; doğrudan kaydedilebilir. */
 export class Game {
-  constructor(state, rng = Math.random) {
+  /** level verilirse macera bölümü başlar: { board, goals: [{type, need}], moves } */
+  constructor(state, rng = Math.random, level = null) {
     this.rng = rng;
     this.prev = null; // tek adım geri alma
     if (Game.valid(state)) {
@@ -18,18 +21,47 @@ export class Game {
         board: emptyBoard(), tray: [null, null, null],
         score: 0, gems: 0, lines: 0, combo: 0, idle: 0, best: 0, moves: 0, revives: 0,
       };
+      if (level) {
+        this.state.board = level.board.slice();
+        this.state.goals = level.goals.map((g) => ({ ...g, n: 0 }));
+        this.state.left = level.moves;
+        this.state.moveLimit = level.moves;
+      }
       this.deal();
     }
+  }
+
+  get adventure() { return !!this.state.goals; }
+
+  /** Hedefleri ilerletir (yalnızca macerada). */
+  score(type, amount) {
+    for (const g of this.state.goals ?? []) if (g.type === type) g.n = Math.min(g.need, g.n + amount);
+  }
+
+  /** 'play' | 'win' | 'moves' (hamle bitti) | 'stuck' (parça sığmıyor) */
+  status() {
+    const { goals, left } = this.state;
+    if (goals?.every((g) => g.n >= g.need)) return 'win';
+    if (goals && left <= 0) return 'moves';
+    return this.isOver() ? 'stuck' : 'play';
+  }
+
+  /** Kırılan hücrelerin hedeflere katkısı */
+  countBroken(before, cells) {
+    this.score('ice', cells.filter((i) => iceOf(before[i]) === 1).length);
+    this.score('stars', cells.filter((i) => hasGem(before[i]) && iceOf(before[i]) < 2).length);
   }
 
   static valid(s) {
     return !!s && Array.isArray(s.board) && s.board.length === N * N
       && Array.isArray(s.tray) && s.tray.length === 3
-      && s.tray.every((p) => p === null || SHAPES[p?.s]) && Number.isFinite(s.score);
+      && s.tray.every((p) => p === null || SHAPES[p?.s]) && Number.isFinite(s.score)
+      && (!s.goals || (Array.isArray(s.goals) && Number.isFinite(s.left)));
   }
 
   /** Zorluk: başta hep çözülebilir üçlü gelir, skor arttıkça garanti %55'e iner. */
   guarantee() {
+    if (this.adventure) return 1; // zorluk hamle sınırından gelir, şanssızlıktan değil
     return Math.max(0.55, 1 - this.state.score / 12000);
   }
 
@@ -37,7 +69,8 @@ export class Game {
     const { board } = this.state;
     const free = board.filter((v) => !v).length;
     const maxCells = free < 20 ? 4 : free < 32 ? 5 : 9;
-    const three = () => [0, 1, 2].map(() => randomPiece(this.rng, maxCells));
+    const gemChance = !this.adventure ? GEM_CHANCE : this.state.goals.some((g) => g.type === 'stars') ? STAR_CHANCE : 0;
+    const three = () => [0, 1, 2].map(() => randomPiece(this.rng, maxCells, gemChance));
     const sure = this.rng() < this.guarantee();
     let tray = three();
     for (let i = 0; i < 40; i++) {
@@ -87,17 +120,21 @@ export class Game {
     }
 
     s.board = clearCells(placed, cells);
+    this.countBroken(placed, cells);
     const clean = lines > 0 && s.board.every((v) => !v);
     if (clean) gained += CLEAN_SCORE;
     s.score += gained;
     s.gems += gems;
     s.lines += lines;
+    this.score('lines', lines);
+    this.score('score', gained);
+    if (this.adventure) s.left--;
     s.moves++;
     s.best = Math.max(s.best, s.combo);
     s.tray[slot] = null;
     if (s.tray.every((p) => !p)) this.deal();
     return {
-      placed, cells, lines, gained, gems, pure, clean, combo: s.combo, color: piece.c, over: this.isOver(),
+      placed, cells, rows, cols, lines, gained, gems, pure, clean, combo: s.combo, color: piece.c, status: this.status(),
     };
   }
 
@@ -129,7 +166,23 @@ export class Game {
     this.prev = null;
     const before = this.state.board;
     this.state.board = clearCells(before, cells);
+    this.countBroken(before, cells);
     return { placed: before, cells };
+  }
+
+  /** Macerada devam: ek hamle verir, sıkışmışsa yer de açar. */
+  extend() {
+    this.state.left += EXTRA_MOVES;
+    if (this.isOver()) return this.revive();
+    this.prev = null;
+    this.state.revives++;
+    return null;
+  }
+
+  /** 3 yıldız: hamlenin %25'i arttı, 2 yıldız: %8'i. Devam eden en çok 1 yıldız alır. */
+  stars() {
+    const { left, moveLimit, revives } = this.state;
+    return revives ? 1 : left >= moveLimit * 0.25 ? 3 : left >= moveLimit * 0.08 ? 2 : 1;
   }
 
   /** Devam et: en dolu 3 satır ve 1 sütunu boşaltır, yeni parçalar verir. */
@@ -144,6 +197,7 @@ export class Game {
       .filter((i) => before[i] && (rows.includes(Math.floor(i / N)) || cols.includes(i % N)));
     this.prev = null;
     this.state.board = clearCells(before, cells);
+    this.countBroken(before, cells);
     this.state.revives++;
     this.deal();
     return { placed: before, cells };

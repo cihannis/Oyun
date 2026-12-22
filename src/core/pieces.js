@@ -37,7 +37,7 @@ export function mulberry32(seed) {
 }
 
 /** Rastgele parça: { s: şekil no, c: renk 1..COLORS, g: elmaslı hücre no ya da -1 } */
-export function randomPiece(rng, maxCells = 9) {
+export function randomPiece(rng, maxCells = 9, gemChance = GEM_CHANCE) {
   const pool = SHAPES.map((s, i) => [i, s.cells.length <= maxCells ? s.w : 0]);
   let roll = rng() * pool.reduce((sum, [, w]) => sum + w, 0);
   let s = 0;
@@ -49,6 +49,6 @@ export function randomPiece(rng, maxCells = 9) {
   return {
     s,
     c: 1 + Math.floor(rng() * COLORS),
-    g: rng() < GEM_CHANCE ? Math.floor(rng() * SHAPES[s].cells.length) : -1,
+    g: rng() < gemChance ? Math.floor(rng() * SHAPES[s].cells.length) : -1,
   };
 }

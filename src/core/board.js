@@ -1,10 +1,14 @@
 import { SHAPES } from './pieces.js';
 
 export const N = 8;
-export const GEM = 8; // hücre değeri = renk (1..5) + (elmaslıysa 8)
+// Hücre değeri = renk (1..5) + işaret (8) + buz (16 ince, 32 kalın)
+export const GEM = 8; // sonsuz modda elmas, macerada yıldız
+export const ICE = 16;
+export const THICK = 32;
 export const emptyBoard = () => new Array(N * N).fill(0);
 export const colorOf = (v) => v & 7;
 export const hasGem = (v) => (v & GEM) !== 0;
+export const iceOf = (v) => (v & THICK ? 2 : v & ICE ? 1 : 0);
 
 export function canPlace(board, piece, r, c) {
   const s = SHAPES[piece.s];
@@ -48,9 +52,10 @@ export function stamp(board, piece, r, c) {
   return next;
 }
 
+/** Hücreleri kırar. Kalın buz önce inceye döner ve yerinde kalır; diğerleri boşalır. */
 export function clearCells(board, cells) {
   const next = board.slice();
-  for (const i of cells) next[i] = 0;
+  for (const i of cells) next[i] = iceOf(next[i]) === 2 ? (next[i] & ~THICK) | ICE : 0;
   return next;
 }
 

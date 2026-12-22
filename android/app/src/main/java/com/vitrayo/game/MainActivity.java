@@ -1,4 +1,4 @@
-package com.lumablok.game;
+package com.vitrayo.game;
 
 import com.getcapacitor.BridgeActivity;
 

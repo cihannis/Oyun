@@ -7,8 +7,8 @@ import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
 import config from '../monetization.json';
-import logo from './ui/logo.svg?raw';
 import { Game } from './core/game.js';
+import { LEVELS } from './core/levels.js';
 import * as P from './core/profile.js';
 import * as store from './services/storage.js';
 import * as ads from './services/ads.js';
@@ -16,6 +16,7 @@ import * as iap from './services/iap.js';
 import { prefs, sound, buzz } from './services/feedback.js';
 import { Stage } from './ui/stage.js';
 import { PALETTES, applyTheme } from './ui/themes.js';
+import { PICTURES, paintPicture, lit } from './ui/pictures.js';
 import { icon } from './ui/icons.js';
 import { t, num, lang } from './ui/i18n.js';
 
@@ -24,12 +25,19 @@ const $ = (sel, root = document) => root.querySelector(sel);
 let profile;
 let game = null;
 let stage = null;
+let level = -1; // oynanan macera bölümü, sonsuz modda -1
 let screen = 'home';
 let modal = null; // { el, name, onBack }
 let busy = false; // reklam açıkken ikinci eylemi engeller
 
 const save = () => store.write(profile);
-const saveRun = () => { profile.run = game ? game.state : null; return save(); };
+const saveRun = () => {
+  if (level < 0) profile.run = game.state;
+  else profile.levelRun = { index: level, state: game.state };
+  return save();
+};
+/** Resmin aydınlanmış bölüm sayısı (0..6) */
+const litParts = (pic) => Math.max(0, Math.min(P.LEVELS_PER_PICTURE, P.nextLevel(profile) - pic * P.LEVELS_PER_PICTURE));
 
 function toast(text) {
   $('.toast')?.remove();
@@ -57,6 +65,7 @@ function openModal(name, html, { actions = {}, onBack = closeModal, title } = {}
   });
   document.body.append(el);
   modal = { el, name, onBack };
+  el.querySelectorAll('canvas[data-pic]').forEach((c) => paintPicture(c, PICTURES[c.dataset.pic], lit(litParts(Number(c.dataset.pic)))));
 }
 function closeModal() {
   modal?.el.remove();
@@ -83,27 +92,36 @@ async function watchAd() {
 function showHome() {
   screen = 'home';
   stage = null;
+  game = null;
   ads.hideBanner();
   P.ensureMissions(profile);
-  const claimable = profile.missions.list.some((m) => m.n >= m.goal && !m.claimed);
+  P.ensureWeek(profile);
+  const claimable = P.weeklyReady(profile) || profile.missions.list.some((m) => m.n >= m.goal && !m.claimed);
+  const next = P.nextLevel(profile);
+  const finished = next >= LEVELS.length;
+  const pic = Math.min(PICTURES.length - 1, Math.floor(next / P.LEVELS_PER_PICTURE));
+  const nav = (id, ic, label, dot) => `<button data-go="${id}" class="${dot ? 'dot' : ''}">${icon[ic]}${t(label)}</button>`;
   $('#app').innerHTML = `<main class="screen home">
     <div class="bar"><button class="round" data-go="settings" aria-label="${t('settings')}">${icon.gear}</button>
       <button class="wallet" data-go="shop" aria-label="${t('shop')}">${icon.gem}<span data-gems></span></button></div>
-    <div class="hero">${logo.replace('<svg', '<svg class="logo" aria-hidden="true"')}
-      <h1>Lumablok</h1><p>${t('tagline')}</p>
-      ${profile.best ? `<div class="record">${t('best')}: ${num(profile.best)}</div>` : ''}</div>
-    <button class="btn main big" data-go="play">${t(profile.run ? 'resume' : 'play')}</button>
-    <nav class="nav">
-      <button data-go="daily" class="${P.dailyStatus(profile).ready ? 'dot' : ''}">${icon.gift}${t('daily')}</button>
-      <button data-go="missions" class="${claimable ? 'dot' : ''}">${icon.target}${t('missions')}</button>
-      <button data-go="themes">${icon.palette}${t('themes')}</button>
-      <button data-go="shop">${icon.shop}${t('shop')}</button>
-    </nav></main>`;
+    <h1>Vitrayo</h1><p class="tag">${finished ? t('allDone') : t('tagline')}</p>
+    <button class="window" data-go="collection" aria-label="${t('collection')}"><canvas></canvas></button>
+    <div class="parts">${Array.from({ length: P.LEVELS_PER_PICTURE }, (_, i) => `<i class="${i < litParts(pic) ? 'on' : ''}"></i>`).join('')}</div>
+    <button class="btn main big" data-go="${finished ? 'collection' : 'level'}">${finished ? t('allDoneBtn') : t('level', next + 1)}</button>
+    <button class="btn" data-go="endless">${icon.infinity}${t('endless')}${profile.best ? `<small>${t('best')} ${num(profile.best)}</small>` : ''}</button>
+    <nav class="nav">${nav('daily', 'gift', 'dailyNav', P.dailyStatus(profile).ready)}${nav('missions', 'target', 'missions', claimable)}
+      ${nav('collection', 'window', 'collection')}${nav('themes', 'palette', 'themes')}${nav('shop', 'shop', 'shop')}</nav></main>`;
+  const box = $('.window');
+  const size = Math.min(box.clientWidth, box.clientHeight) - 16;
+  const canvas = $('canvas', box);
+  canvas.style.width = canvas.style.height = `${size}px`;
+  paintPicture(canvas, PICTURES[pic], lit(litParts(pic)), size);
   syncGems();
 }
 
 const go = {
-  play: () => startGame(true), settings: showSettings, shop: showShop, themes: showThemes,
+  endless: () => startGame(-1, true), level: () => startGame(P.nextLevel(profile), true),
+  settings: showSettings, shop: showShop, themes: showThemes, collection: showCollection,
   missions: showMissions, daily: showDaily, home: () => showHome(),
 };
 const refreshHome = () => { if (screen === 'home') showHome(); };
@@ -113,15 +131,22 @@ function syncGems() {
 }
 
 // ---------- oyun ----------
-function startGame(resume) {
+/** index -1: sonsuz mod, 0..59: macera bölümü */
+function startGame(index, resume) {
   closeModal();
   screen = 'game';
-  game = new Game(resume ? profile.run : null);
+  level = index;
+  const saved = index < 0 ? profile.run : profile.levelRun?.index === index ? profile.levelRun.state : null;
+  game = new Game(resume ? saved : null, Math.random, index < 0 ? null : LEVELS[index]);
   const tool = (id) => `<button class="tool" data-tool="${id}">${icon[id]}${t(id)}<span>${icon.gem}${P.PRICES[id]}</span></button>`;
+  const head = index < 0
+    ? `<b data-score></b><small>${t('best')} <span data-best></span></small>`
+    : `<small>${t('level', index + 1)}</small><b data-left></b><small>${t('moves')}</small>`;
   $('#app').innerHTML = `<main class="screen">
     <div class="bar"><button class="round" data-go="home" aria-label="${t('home')}">${icon.home}</button>
-      <div class="scores"><b data-score></b><small>${t('best')} <span data-best></span></small></div>
+      <div class="scores">${head}</div>
       <button class="wallet" data-go="shop" aria-label="${t('shop')}">${icon.gem}<span data-gems></span></button></div>
+    ${index < 0 ? '' : `<div class="goals">${game.state.goals.map((g, i) => `<div data-goal="${i}">${icon[GOAL_ICON[g.type]]}<b></b></div>`).join('')}</div>`}
     <div class="combo" data-combo></div>
     <div class="stage"><canvas></canvas></div>
     <div class="tools">${['undo', 'refresh', 'hammer'].map(tool).join('')}</div></main>`;
@@ -138,18 +163,59 @@ function startGame(resume) {
   saveRun();
   if (!profile.removeAds) ads.showBanner();
   if (!profile.tutorial) showHow();
-  else if (game.isOver()) gameOver();
+  else settle();
+}
+const GOAL_ICON = { lines: 'lines', stars: 'star', ice: 'ice', score: 'score' };
+
+function hint() {
+  const g = game.state.goals?.find((x) => x.n < x.need);
+  if (!g || level >= 24) return '';
+  return t(g.type === 'ice' && game.state.board.some((v) => v & 32) ? 'h_thick' : `h_${g.type}`);
 }
 
 function syncGame() {
   if (screen !== 'game') return;
   const s = game.state;
-  $('[data-score]').textContent = num(s.score);
-  $('[data-best]').textContent = num(Math.max(profile.best, s.score));
-  $('[data-combo]').textContent = stage.aiming ? t('hammerHint') : s.combo > 1 ? `${t('combo')} x${s.combo}` : '';
+  if (level < 0) {
+    countUp($('[data-score]'), s.score);
+    $('[data-best]').textContent = num(Math.max(profile.best, s.score));
+  } else {
+    $('[data-left]').textContent = s.left;
+    $('.scores').classList.toggle('low', s.left <= 3);
+    s.goals.forEach((g, i) => {
+      const el = $(`[data-goal="${i}"]`);
+      const text = g.n >= g.need ? '' : num(g.need - g.n);
+      const b = $('b', el);
+      if (b.textContent !== text || !text) {
+        b.textContent = text;
+        if (g.n) el.animate?.([{ transform: 'scale(1.22)' }, { transform: 'none' }], 260);
+      }
+      if (g.n >= g.need && !el.classList.contains('ok')) {
+        el.classList.add('ok');
+        b.innerHTML = icon.check;
+      } else if (g.n < g.need) el.classList.remove('ok');
+    });
+  }
+  const combo = $('[data-combo]');
+  combo.textContent = stage.aiming ? t('hammerHint') : s.combo > 1 ? `${t('combo')} x${s.combo}` : hint();
+  combo.classList.toggle('hot', !stage.aiming && s.combo > 1);
   $('[data-tool=undo]').disabled = !game.prev;
   $('[data-tool=hammer]').classList.toggle('on', stage.aiming);
   syncGems();
+}
+
+/** Skor yeni değerine hızla sayar. */
+function countUp(el, to) {
+  const from = Number(el.dataset.v ?? to);
+  el.dataset.v = to;
+  const t0 = performance.now();
+  const step = (now) => {
+    if (Number(el.dataset.v) !== to) return;
+    const k = Math.min(1, (now - t0) / 350);
+    el.textContent = num(Math.round(from + (to - from) * k));
+    if (k < 1 && el.isConnected) requestAnimationFrame(step);
+  };
+  step(from === to ? t0 + 350 : t0);
 }
 
 function track(kind, amount) {
@@ -157,32 +223,49 @@ function track(kind, amount) {
 }
 
 function drop(slot, r, c) {
+  const before = game.state.board;
   const res = game.place(slot, r, c);
   if (!res) return false;
   stage.setState(game.state, game.state.tray.every(Boolean));
+  stage.landFx(res.placed.map((v, i) => i).filter((i) => res.placed[i] && !before[i]));
   sound('place');
   buzz(res.lines ? 'Medium' : 'Light');
   if (res.lines) {
-    stage.clearFx(res, { r, c }, Math.max(res.combo - 1, res.lines));
+    const power = Math.max(res.combo - 1, res.lines);
+    stage.clearFx(res, { r, c }, power);
     sound('clear', res.combo, res.lines);
     if (res.lines > 1 || res.combo > 2) buzz('Heavy');
     const word = res.clean ? t('clean') : res.pure ? t('pure')
       : res.lines > 3 ? t('mega') : res.lines === 3 ? t('triple') : res.lines === 2 ? t('double')
-        : res.combo > 1 ? `${t('combo')} x${res.combo}` : null;
-    stage.text([`+${num(res.gained)}`, ...(word ? [word] : [])], r, c);
+        : res.combo > 7 ? t('epic') : res.combo > 4 ? t('great') : res.combo > 2 ? t('good') : null;
+    stage.text([`+${num(res.gained)}`, ...(word ? [word] : [])], r, c, power);
+    P.ensureWeek(profile);
+    const wasReady = P.weeklyReady(profile);
+    profile.weekly.n += res.lines;
+    if (!wasReady && P.weeklyReady(profile)) toast(t('missionDone'));
     track('lines', res.lines);
     track('combo', res.combo);
   }
+  // Macerada toplananlar yıldızdır; elmas yalnızca sonsuz modda cüzdana girer.
   if (res.gems) {
-    profile.gems += res.gems;
     sound('gem');
-    track('gems', res.gems);
+    if (level < 0) {
+      profile.gems += res.gems;
+      track('gems', res.gems);
+    }
   }
-  track('score', game.state.score);
+  if (level < 0) track('score', game.state.score);
   syncGame();
   saveRun();
-  if (res.over) gameOver();
+  settle();
   return true;
+}
+
+/** Hamle sonrası: kazandı mı, bitti mi? */
+function settle() {
+  const status = game.status();
+  if (status === 'win') winLevel();
+  else if (status !== 'play') gameOver(status);
 }
 
 function useTool(id) {
@@ -201,7 +284,7 @@ function useTool(id) {
     const gems = game.state.gems;
     if (!game.undo()) return syncGame();
     P.spend(profile, P.PRICES.undo);
-    profile.gems = Math.max(0, profile.gems - (gems - game.state.gems)); // geri alınan hamlenin elması
+    if (level < 0) profile.gems = Math.max(0, profile.gems - (gems - game.state.gems)); // geri alınan hamlenin elması
   } else if (id === 'refresh') {
     P.spend(profile, P.PRICES.refresh);
     game.refresh();
@@ -223,39 +306,171 @@ function hammerAt(r, c) {
   buzz('Heavy');
   syncGame();
   saveRun();
+  settle();
 }
 
-function gameOver() {
+function gameOver(status) {
   stage.locked = true;
   stage.aiming = false;
+  stage.dim(true);
   sound('over');
   const current = game;
   setTimeout(() => {
     if (screen !== 'game' || game !== current) return;
-    if (game.state.revives > 0) finish();
+    if (level >= 0) showLevelFail(status);
+    else if (game.state.revives > 0) finish();
     else showRevive();
-  }, 900);
+  }, 1000);
+}
+
+/** Oyunu sürdürür: change() durumu değiştirir ve varsa kırılan hücreleri döndürür. */
+function resumeWith(change) {
+  closeModal();
+  const res = change();
+  stage.locked = false;
+  stage.dim(false);
+  stage.setState(game.state, true);
+  if (res) stage.clearFx(res, { r: 4, c: 4 }, 3);
+  sound('reward');
+  syncGame();
+  saveRun();
+  settle();
+}
+
+/** Bölüm/oyun bittikten sonra başka ekrana geçiş; gerekiyorsa ara reklam gösterir. */
+async function leave(next) {
+  if (busy) return;
+  if (P.shouldShowInterstitial(profile)) {
+    busy = true;
+    try {
+      if (await ads.showInterstitial()) {
+        profile.lastAdAt = Date.now();
+        profile.gamesAtLastAd = profile.games;
+        save();
+      }
+    } finally { busy = false; }
+  }
+  closeModal();
+  next();
+}
+
+function countGame() {
+  profile.games++;
+  track('games', 1);
+}
+
+// ---------- macera sonuçları ----------
+function winLevel() {
+  stage.locked = true;
+  const index = level;
+  const stars = game.stars();
+  const pic = Math.floor(index / P.LEVELS_PER_PICTURE);
+  const before = litParts(pic);
+  const reward = P.winLevel(profile, index, stars);
+  profile.levelRun = null;
+  countGame();
+  save();
+  const board = game.state.board;
+  const current = game;
+  setTimeout(() => {
+    if (game !== current) return;
+    const cells = board.map((v, i) => i).filter((i) => board[i]);
+    stage.setState({ ...game.state, board: board.map(() => 0), tray: [null, null, null] });
+    stage.clearFx({ placed: board, cells }, { r: 4, c: 4 }, 4);
+    sound('reward');
+  }, 550);
+  setTimeout(() => { if (screen === 'game' && game === current) showWin(index, stars, pic, before, reward); }, 1450);
+}
+
+function showWin(index, stars, pic, before, { gems, picture }) {
+  let doubled = false;
+  const last = index + 1 >= LEVELS.length;
+  const render = (animate) => {
+    openModal('win', `<div class="stars">${[0, 1, 2].map((i) => `<span class="${i < stars ? 'on' : ''}" style="animation-delay:${i * 0.18}s">${icon.star}</span>`).join('')}</div>
+      <canvas class="reveal"></canvas>
+      ${picture >= 0 ? `<p class="center"><b>${t(PICTURES[pic].id)}</b></p>` : ''}
+      ${gems ? `<div class="prize">${icon.gem}<b>+${gems * (doubled ? 2 : 1)}</b></div>` : ''}
+      ${gems && !doubled ? `<button class="btn" data-a="double">${icon.video}${t('rewardAd')}</button>` : ''}
+      <button class="btn main" data-a="next">${last ? t('allDoneBtn') : t('next')}</button>
+      <button class="btn plain" data-a="home">${t('home')}</button>`, {
+      title: picture >= 0 ? t('pictureDone') : t('winTitle', index + 1), onBack: null,
+      actions: {
+        next: () => leave(() => { if (last) { showHome(); showCollection(); } else startGame(index + 1, true); }),
+        home: () => leave(showHome),
+        double: async () => {
+          if (doubled || !(await watchAd())) return;
+          doubled = true;
+          profile.gems += gems;
+          sound('reward');
+          save();
+          syncGems();
+          render(false);
+        },
+      },
+    });
+    reveal($('.reveal'), PICTURES[pic], animate ? before : litParts(pic), litParts(pic));
+    if (animate) for (let i = 0; i < stars; i++) setTimeout(() => modal?.name === 'win' && sound('star', i), 150 + i * 180);
+  };
+  render(true);
+}
+
+/** Yeni kazanılan camlar tek tek aydınlanır. */
+function reveal(canvas, picture, from, to) {
+  const t0 = performance.now() + 450;
+  const step = (now) => {
+    if (!canvas.isConnected) return;
+    paintPicture(canvas, picture, (part, i) => (part < from ? 1 : part >= to ? 0
+      : Math.max(0, Math.min(1, (now - t0 - (i % 12 + Math.floor(i / 12)) * 38) / 260))));
+    if (from < to && now < t0 + 1200) requestAnimationFrame(step);
+  };
+  step(performance.now());
+}
+
+function showLevelFail(status) {
+  const goals = game.state.goals.filter((g) => g.n < g.need);
+  // Aynı bölümde ikinci kez takılana, fiyatı gelmişse reklamsız paketi öner.
+  const offer = profile.fails >= 1 && !profile.removeAds && iap.price('starter_pack');
+  const giveUp = (next) => {
+    profile.fails++;
+    profile.levelRun = null;
+    countGame();
+    save();
+    leave(next);
+  };
+  const index = level;
+  openModal('fail', `<div class="goals big">${goals.map((g) => `<div>${icon[GOAL_ICON[g.type]]}<b>${t(`g_${g.type}`, num(g.need - g.n))}</b></div>`).join('')}</div>
+    ${game.state.revives ? '' : `<button class="btn main" data-a="ad">${icon.video}${t('moreAd')}</button>`}
+    <button class="btn ${game.state.revives ? 'main' : ''}" data-a="gems">${icon.gem}${t('moreGems', P.PRICES.revive)}</button>
+    ${offer ? `<div class="item star">${icon.gem}<div><b>${t('offer')}</b><small>${t('starter_pack_d')}</small></div><button class="act" data-a="buy">${offer}</button></div>` : ''}
+    <button class="btn" data-a="retry">${t('retry')}</button>
+    <button class="btn plain" data-a="home">${t('home')}</button>`, {
+    title: t(status === 'moves' ? 'outOfMoves' : 'noMoves'), onBack: null,
+    actions: {
+      ad: async () => { if (await watchAd()) resumeWith(() => game.extend()); },
+      gems: () => (P.spend(profile, P.PRICES.revive) ? resumeWith(() => game.extend()) : needGems(() => showLevelFail(status))),
+      buy: async () => { if (await iap.buy('starter_pack').catch(() => 'unavailable') === 'unavailable') toast(t('unavailable')); },
+      retry: () => giveUp(() => startGame(index, false)),
+      home: () => giveUp(showHome),
+    },
+  });
+}
+
+// ---------- sonsuz mod sonuçları ----------
+function needGems(back) {
+  toast(t('needGems'));
+  showShop(back);
 }
 
 function showRevive() {
-  const revive = () => {
-    closeModal();
-    const res = game.revive();
-    stage.locked = false;
-    stage.setState(game.state, true);
-    stage.clearFx(res, { r: 4, c: 4 }, 3);
-    sound('reward');
-    syncGame();
-    saveRun();
-  };
+  const revive = () => resumeWith(() => game.revive());
   openModal('revive', `<p>${t('reviveText')}</p>
     <button class="btn main" data-a="ad">${icon.video}${t('reviveAd')}</button>
-    <button class="btn" data-a="gems" ${profile.gems < P.PRICES.revive ? 'disabled' : ''}>${icon.gem}${t('reviveGems', P.PRICES.revive)}</button>
+    <button class="btn" data-a="gems">${icon.gem}${t('reviveGems', P.PRICES.revive)}</button>
     <button class="btn plain" data-a="end">${t('giveUp')}</button>`, {
     title: t('noMoves'), onBack: null,
     actions: {
       ad: async () => { if (await watchAd()) revive(); },
-      gems: () => { if (P.spend(profile, P.PRICES.revive)) revive(); },
+      gems: () => (P.spend(profile, P.PRICES.revive) ? revive() : needGems(showRevive)),
       end: finish,
     },
   });
@@ -265,27 +480,11 @@ function finish() {
   const s = game.state;
   const record = s.score > profile.best;
   profile.best = Math.max(profile.best, s.score);
-  profile.games++;
   profile.run = null;
-  track('games', 1);
+  countGame();
   save();
   if (record) sound('reward');
   let doubled = false;
-  const leave = async (next) => {
-    if (busy) return;
-    if (P.shouldShowInterstitial(profile)) {
-      busy = true;
-      try {
-        if (await ads.showInterstitial()) {
-          profile.lastAdAt = Date.now();
-          profile.gamesAtLastAd = profile.games;
-          save();
-        }
-      } finally { busy = false; }
-    }
-    closeModal();
-    next();
-  };
   const render = () => openModal('result', `<div class="final">${num(s.score)}</div>
     <div class="stats"><div><b>${s.lines}</b>${t('lines')}</div><div><b>x${s.best}</b>${t('bestCombo')}</div>
       <div><b>${s.gems * (doubled ? 2 : 1)}</b>${t('earned')}</div></div>
@@ -303,7 +502,7 @@ function finish() {
         syncGems();
         render();
       },
-      again: () => leave(() => startGame(false)),
+      again: () => leave(() => startGame(-1, false)),
       home: () => leave(showHome),
     },
   });
@@ -316,7 +515,7 @@ function showHow() {
     profile.tutorial = true;
     save();
     closeModal();
-    if (game?.isOver() && screen === 'game') gameOver();
+    if (screen === 'game' && !stage.locked) settle();
   };
   openModal('how', `<ol class="how">${[1, 2, 3, 4].map((i) => `<li>${t(`how${i}`)}</li>`).join('')}</ol>
     <button class="btn main" data-a="ok">${t('gotIt')}</button>`, { title: t('howTo'), onBack: done, actions: { ok: done } });
@@ -343,8 +542,43 @@ function showDaily() {
   });
 }
 
+function showCollection() {
+  const grid = PICTURES.map((p, i) => {
+    const n = litParts(i);
+    return `<button data-a="open" data-v="${i}" ${n || i === 0 || litParts(i - 1) === 6 ? '' : 'disabled'}><canvas data-pic="${i}"></canvas>
+      <b>${n === 6 ? t(p.id) : `${n} / 6`}</b></button>`;
+  }).join('');
+  openModal('collection', `<div class="gallery">${grid}</div>`, {
+    title: t('collection'), actions: { open: (v) => showPicture(Number(v)) },
+  });
+}
+
+function showPicture(pic) {
+  const next = P.nextLevel(profile);
+  const cells = Array.from({ length: P.LEVELS_PER_PICTURE }, (_, k) => {
+    const i = pic * P.LEVELS_PER_PICTURE + k;
+    const got = profile.levelStars[i] ?? 0;
+    return `<button data-a="play" data-v="${i}" ${i > next ? 'disabled' : ''} class="${i === next ? 'now' : ''}"><b>${i + 1}</b>
+      <span>${[1, 2, 3].map((k2) => `<i class="${k2 <= got ? 'on' : ''}">${icon.star}</i>`).join('')}</span></button>`;
+  }).join('');
+  openModal('picture', `<canvas class="reveal" data-pic="${pic}"></canvas><div class="levels">${cells}</div>`, {
+    title: litParts(pic) === 6 ? t(PICTURES[pic].id) : t('lockedPic'), onBack: showCollection,
+    actions: { play: (v) => startGame(Number(v), true) },
+  });
+}
+
+function weeklyHtml() {
+  const { n, claimed } = profile.weekly;
+  const step = P.WEEKLY[claimed];
+  if (!step) return `<div class="item star">${icon.lines}<div><b>${t('weekly')}</b><small>${t('weeklyDone')}</small></div></div>`;
+  return `<div class="item star">${icon.lines}<div><b>${t('weekly')}</b><small>${t('weeklyText')}</small><small>${num(Math.min(n, step.need))} / ${num(step.need)}</small>
+    <div class="track"><i style="width:${Math.min(100, n / step.need * 100)}%"></i></div></div>
+    <button class="act" data-a="week" ${P.weeklyReady(profile) ? '' : 'disabled'}>${icon.gem}${step.reward}</button></div>`;
+}
+
 function showMissions() {
   P.ensureMissions(profile);
+  P.ensureWeek(profile);
   const list = profile.missions.list.map((m, i) => {
     const done = m.n >= m.goal;
     return `<div class="item"><div><b>${t(`m_${m.id}`, num(m.goal))}</b><small>${num(m.n)} / ${num(m.goal)}</small>
@@ -352,9 +586,16 @@ function showMissions() {
       <button class="act ${m.claimed ? 'off' : ''}" data-a="claim" data-v="${i}" ${done && !m.claimed ? '' : 'disabled'}>
       ${m.claimed ? t('claimed') : `${icon.gem}${m.reward}`}</button></div>`;
   }).join('');
-  openModal('missions', `<p>${t('missionsText')}</p>${list}`, {
+  openModal('missions', `${weeklyHtml()}<p>${t('missionsText')}</p>${list}`, {
     title: t('missions'),
     actions: {
+      week: () => {
+        if (!P.claimWeekly(profile)) return;
+        sound('reward');
+        save();
+        refreshHome();
+        showMissions();
+      },
       claim: (v) => {
         if (!P.claimMission(profile, Number(v))) return;
         sound('reward');
@@ -394,7 +635,16 @@ function showThemes() {
   });
 }
 
-function showShop() {
+/** Fiyat ya da sahiplik değişince açık mağazayı, dönüş yerini koruyarak tazeler. */
+function refreshShop() {
+  if (modal?.name !== 'shop' || busy) return;
+  const back = modal.onBack;
+  scrollKeep(() => showShop(back));
+}
+
+/** back: mağaza bir sonuç ekranından açıldıysa kapanınca oraya döner. */
+function showShop(back) {
+  const onBack = typeof back === 'function' ? back : closeModal;
   const left = P.freeGemsLeft(profile);
   const rows = iap.products.map((p) => {
     // Reklamsız sürüm alınmışsa ikisi de anlamsız: aynı hakkı ikinci kez satma.
@@ -407,7 +657,7 @@ function showShop() {
   openModal('shop', `<div class="item">${icon.video}<div><b>${t('freeGems', P.AD_RULES.freeGems)}</b><small>${t('freeGems_d', left)}</small></div>
       <button class="act" data-a="free" ${left ? '' : 'disabled'}>${t('watch')}</button></div>
     ${rows}${native ? '' : `<p><small>${t('storeOffline')}</small></p>`}`, {
-    title: t('shop'),
+    title: t('shop'), onBack,
     actions: {
       free: async () => {
         if (!P.freeGemsLeft(profile) || !(await watchAd())) return;
@@ -415,7 +665,7 @@ function showShop() {
         sound('reward');
         save();
         syncGems();
-        scrollKeep(showShop);
+        scrollKeep(() => showShop(back));
       },
       buy: async (id, btn) => {
         btn.disabled = true;
@@ -461,6 +711,7 @@ async function deliver(product, id, acknowledged) {
   if (fresh) {
     sound('reward');
     toast(t('thanks'));
+    if (modal?.name === 'fail') showLevelFail(game.status()); // paket alındı: teklif kalksın
   }
 }
 
@@ -491,10 +742,10 @@ async function boot() {
       if (screen === 'game') return stage.locked || showHome();
       App.exitApp();
     });
-    iap.initIap(deliver, () => { if (modal?.name === 'shop' && !busy) scrollKeep(showShop); })
+    iap.initIap(deliver, refreshShop)
       .catch((e) => console.warn('iap', e));
     ads.initAds();
   }
-  if (import.meta.env.DEV) window.__luma = { get profile() { return profile; }, get game() { return game; }, get stage() { return stage; }, deliver, save };
+  if (import.meta.env.DEV) window.__game = { get profile() { return profile; }, get game() { return game; }, get stage() { return stage; }, settle, startGame, refreshShop, LEVELS, deliver, save };
 }
 boot();

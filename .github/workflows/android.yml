@@ -24,19 +24,19 @@ jobs:
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
-        with: { name: lumablok-test-apk, path: android/app/build/outputs/apk/debug/*.apk }
+        with: { name: vitrayo-test-apk, path: android/app/build/outputs/apk/debug/*.apk }
       - name: İmzalı AAB (Play Store)
         if: env.HAS_KEY == 'true'
         working-directory: android
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          LUMABLOK_KEYSTORE: ${{ runner.temp }}/release.jks
-          LUMABLOK_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          LUMABLOK_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          LUMABLOK_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          VITRAYO_KEYSTORE: ${{ runner.temp }}/release.jks
+          VITRAYO_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          VITRAYO_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          VITRAYO_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > "$LUMABLOK_KEYSTORE"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$VITRAYO_KEYSTORE"
           ./gradlew bundleRelease --no-daemon
       - if: env.HAS_KEY == 'true'
         uses: actions/upload-artifact@v4
-        with: { name: lumablok-play-aab, path: android/app/build/outputs/bundle/release/*.aab }
+        with: { name: vitrayo-play-aab, path: android/app/build/outputs/bundle/release/*.aab }

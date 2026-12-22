@@ -1,5 +1,5 @@
 // Tahta + parça tepsisi: çizim, sürükle-bırak ve efektler. Oyun kuralı içermez.
-import { N, colorOf, hasGem, fits } from '../core/board.js';
+import { N, colorOf, hasGem, iceOf, fits } from '../core/board.js';
 import { SHAPES } from '../core/pieces.js';
 
 const TRAY = 0.52; // tepsideki parça ölçeği
@@ -31,6 +31,9 @@ export class Stage {
     this.aiming = false;
     this.dealtAt = -1e9;
     this.shake = 0;
+    this.heat = 0;
+    this.dimAt = 0;
+    this.landed = new Map();
     this.frame = 0;
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     new ResizeObserver(() => this.layout()).observe(canvas.parentElement);
@@ -74,61 +77,120 @@ export class Stage {
 
   makeSprites() {
     const px = Math.ceil(this.cs * this.dpr);
-    this.sprites = this.p.colors.map((hex) => {
+    const make = (size, fn) => {
       const cv = document.createElement('canvas');
-      cv.width = cv.height = px;
-      const g = cv.getContext('2d');
-      const m = px * 0.035;
-      const s = px - 2 * m;
-      const b = s * 0.2; // pah genişliği
-      g.save();
-      rounded(g, m, m, s, s, s * 0.16);
-      g.clip();
-      const face = (color, pts) => {
-        g.fillStyle = color;
-        g.beginPath();
-        pts.forEach(([x, y]) => g.lineTo(m + x, m + y));
-        g.fill();
-      };
-      g.fillStyle = hex;
-      g.fillRect(0, 0, px, px);
-      face(shade(hex, 0.5), [[0, 0], [s, 0], [s - b, b], [b, b]]);
-      face(shade(hex, 0.22), [[0, 0], [b, b], [b, s - b], [0, s]]);
-      face(shade(hex, -0.2), [[s, 0], [s, s], [s - b, s - b], [s - b, b]]);
-      face(shade(hex, -0.38), [[0, s], [b, s - b], [s - b, s - b], [s, s]]);
-      const grad = g.createLinearGradient(m + b, m + b, m + s - b, m + s - b);
-      grad.addColorStop(0, shade(hex, 0.16));
-      grad.addColorStop(1, shade(hex, -0.08));
-      g.fillStyle = grad;
-      g.fillRect(m + b, m + b, s - 2 * b, s - 2 * b);
-      g.globalAlpha = 0.25;
-      face('#fff', [[b, b], [s * 0.55, b], [b, s * 0.55]]);
-      g.restore();
+      cv.width = cv.height = size;
+      fn(cv.getContext('2d'), size);
       return cv;
-    });
+    };
+    const m = px * 0.025;
+    const s = px - 2 * m;
+    // Işık geçiren cam: koyu kurşun kenar, içeriden aydınlanan yüz, çapraz parıltı
+    this.sprites = this.p.colors.map((hex) => make(px, (g) => {
+      rounded(g, m, m, s, s, s * 0.15);
+      g.fillStyle = shade(hex, -0.55);
+      g.fill();
+      const b = s * 0.055;
+      const r = s - 2 * b;
+      g.save();
+      rounded(g, m + b, m + b, r, r, s * 0.12);
+      g.clip();
+      const face = g.createRadialGradient(px * 0.4, px * 0.34, 0, px * 0.5, px * 0.5, px * 0.72);
+      face.addColorStop(0, shade(hex, 0.5));
+      face.addColorStop(0.4, shade(hex, 0.08));
+      face.addColorStop(1, shade(hex, -0.3));
+      g.fillStyle = face;
+      g.fillRect(0, 0, px, px);
+      g.fillStyle = 'rgba(255,255,255,.26)';
+      g.beginPath();
+      [[0, 0.62], [0.62, 0], [0.86, 0], [0, 0.86]].forEach(([x, y]) => g.lineTo(m + x * s, m + y * s));
+      g.fill();
+      g.fillStyle = 'rgba(255,255,255,.55)';
+      g.fillRect(0, m + b, px, s * 0.055);
+      g.fillStyle = 'rgba(255,255,255,.28)';
+      g.fillRect(m + b, 0, s * 0.045, px);
+      g.fillStyle = 'rgba(0,0,0,.22)';
+      g.fillRect(0, m + s - b - s * 0.075, px, s * 0.075);
+      g.restore();
+    }));
+    this.glows = this.p.colors.map((hex) => make(64, (g) => {
+      const n = parseInt(hex.slice(1), 16);
+      const rgb = `${n >> 16},${(n >> 8) & 255},${n & 255}`;
+      const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, `rgba(${rgb},.75)`);
+      grad.addColorStop(1, `rgba(${rgb},0)`);
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 64, 64);
+    }));
+    this.ices = [1, 2].map((level) => make(px, (g) => {
+      rounded(g, m, m, s, s, s * 0.15);
+      g.save();
+      g.clip();
+      const frost = g.createLinearGradient(0, 0, px, px);
+      frost.addColorStop(0, `rgba(240,252,255,${level === 2 ? 0.97 : 0.82})`);
+      frost.addColorStop(0.5, `rgba(170,222,246,${level === 2 ? 0.86 : 0.42})`);
+      frost.addColorStop(1, `rgba(214,242,255,${level === 2 ? 0.95 : 0.7})`);
+      g.fillStyle = frost;
+      g.fillRect(0, 0, px, px);
+      g.strokeStyle = level === 2 ? '#5fb4d8' : '#ffffff';
+      g.lineWidth = Math.max(1, px * 0.035);
+      g.lineCap = 'round';
+      const line = (...pts) => {
+        g.beginPath();
+        pts.forEach(([x, y]) => g.lineTo(x * px, y * px));
+        g.stroke();
+      };
+      if (level === 1) {
+        line([0.2, 0], [0.42, 0.34], [0.34, 0.6], [0.55, 1]);
+        line([0.42, 0.34], [0.72, 0.42], [1, 0.3]);
+        line([0.72, 0.42], [0.8, 0.72]);
+      } else {
+        for (let k = 0; k < 3; k++) {
+          const a = k * Math.PI / 3;
+          line([0.5 - Math.cos(a) * 0.27, 0.5 - Math.sin(a) * 0.27], [0.5 + Math.cos(a) * 0.27, 0.5 + Math.sin(a) * 0.27]);
+        }
+      }
+      g.restore();
+      g.strokeStyle = 'rgba(255,255,255,.95)';
+      g.lineWidth = Math.max(1, px * 0.04);
+      rounded(g, m * 2, m * 2, s - 2 * m, s - 2 * m, s * 0.14);
+      g.stroke();
+    }));
   }
 
   block(v, x, y, size, alpha = 1) {
-    const g = this.g;
+    const { g } = this;
     g.globalAlpha = alpha;
     g.drawImage(this.sprites[colorOf(v) - 1], x, y, size, size);
-    if (hasGem(v)) {
-      const cx = x + size / 2;
-      const cy = y + size / 2;
-      const r = size * 0.27;
-      const tri = (color, ...pts) => {
-        g.fillStyle = color;
-        g.beginPath();
-        pts.forEach(([a, b]) => g.lineTo(cx + a * r, cy + b * r));
-        g.fill();
-      };
-      tri('rgba(0,0,0,.28)', [0, -1.28], [1.28, 0], [0, 1.28], [-1.28, 0]);
-      tri('#fff', [0, -1], [0, 0], [-1, 0]);
-      tri('#c9f8ff', [0, -1], [1, 0], [0, 0]);
-      tri('#9deefc', [-1, 0], [0, 0], [0, 1]);
-      tri('#62cfe8', [1, 0], [0, 1], [0, 0]);
-    }
+    if (hasGem(v)) this.token(x + size / 2, y + size / 2, size * 0.29);
+    if (iceOf(v)) g.drawImage(this.ices[iceOf(v) - 1], x, y, size, size);
     g.globalAlpha = 1;
+  }
+
+  /** Macerada yıldız, sonsuz modda elmas */
+  token(x, y, r) {
+    const { g } = this;
+    const shape = (color, pts) => {
+      g.fillStyle = color;
+      g.beginPath();
+      pts.forEach(([a, b]) => g.lineTo(x + a * r, y + b * r));
+      g.fill();
+    };
+    if (this.state?.goals) {
+      const star = (k) => Array.from({ length: 10 }, (_, i) => {
+        const a = -Math.PI / 2 + i * Math.PI / 5;
+        return [Math.cos(a) * (i % 2 ? 0.5 : 1.1) * k, Math.sin(a) * (i % 2 ? 0.5 : 1.1) * k];
+      });
+      shape('rgba(40,22,0,.6)', star(1.28));
+      shape('#ffd23f', star(1));
+      shape('#fff3b8', star(0.5));
+      return;
+    }
+    shape('rgba(0,0,0,.32)', [[0, -1.28], [1.28, 0], [0, 1.28], [-1.28, 0]]);
+    shape('#fff', [[0, -1], [0, 0], [-1, 0]]);
+    shape('#c9f8ff', [[0, -1], [1, 0], [0, 0]]);
+    shape('#9deefc', [[-1, 0], [0, 0], [0, 1]]);
+    shape('#62cfe8', [[1, 0], [0, 1], [0, 0]]);
   }
 
   piece(p, x, y, cs, alpha) {
@@ -221,33 +283,57 @@ export class Stage {
   }
 
   // --- efektler ---
-  clearFx({ placed, cells }, origin, power = 1) {
+  /** Temizlenen hücreler: ışın, cam kırıkları, halka. power komboyla büyür. */
+  clearFx({ placed, cells, rows = [], cols = [] }, origin, power = 1) {
     const now = performance.now();
+    const calm = this.reduced;
+    for (const r of rows) this.fx.push({ kind: 'beam', r, t: now, d: 420, o: origin.c });
+    for (const c of cols) this.fx.push({ kind: 'beam', c, t: now, d: 420, o: origin.r });
+    if (!calm) this.fx.push({ kind: 'ring', x: (origin.c + 0.5) * this.cs, y: (origin.r + 0.5) * this.cs, t: now, d: 520, s: this.cs * (2.5 + power) });
+    const shards = calm ? 0 : cells.length > 30 ? 4 : 7;
     for (const i of cells) {
       const r = Math.floor(i / N);
       const c = i % N;
-      const delay = Math.hypot(r - origin.r, c - origin.c) * 28;
-      this.fx.push({ kind: 'pop', v: placed[i], r, c, t: now + delay, d: 260 });
-      if (this.reduced) continue;
-      for (let k = 0; k < 4; k++) {
+      const delay = 60 + Math.hypot(r - origin.r, c - origin.c) * 26;
+      const color = this.p.colors[colorOf(placed[i]) - 1];
+      const x = (c + 0.5) * this.cs;
+      const y = (r + 0.5) * this.cs;
+      const cracked = iceOf(placed[i]) === 2;
+      if (!cracked) this.fx.push({ kind: 'pop', v: placed[i], r, c, t: now + delay, d: 230 });
+      for (let k = 0; k < shards; k++) {
         const a = Math.random() * Math.PI * 2;
-        const v = (0.8 + Math.random() * 2) * this.cs * (1 + power * 0.15);
+        const v = (1.2 + Math.random() * 3.2) * this.cs * (1 + power * 0.12);
         this.fx.push({
-          kind: 'bit', color: this.p.colors[colorOf(placed[i]) - 1], t: now + delay, d: 420 + Math.random() * 260,
-          x: (c + 0.5) * this.cs, y: (r + 0.5) * this.cs, vx: Math.cos(a) * v, vy: Math.sin(a) * v - this.cs,
-          s: this.cs * (0.1 + Math.random() * 0.12),
+          kind: 'shard', color: iceOf(placed[i]) && k % 2 ? '#e6f8ff' : k % 3 ? color : shade(color, 0.6), t: now + delay, d: 480 + Math.random() * 420,
+          x: x + (Math.random() - 0.5) * this.cs * 0.5, y: y + (Math.random() - 0.5) * this.cs * 0.5,
+          vx: Math.cos(a) * v, vy: Math.sin(a) * v - this.cs * 1.6, s: this.cs * (0.1 + Math.random() * 0.17), spin: (Math.random() - 0.5) * 16,
         });
       }
+      if (hasGem(placed[i]) && !cracked) this.fx.push({ kind: 'fly', x, y, t: now + delay, d: 560 });
     }
-    if (power > 1 && !this.reduced) this.shake = Math.min(8, power * 2);
+    if (power > 1 && !calm) this.shake = Math.min(9, 1.5 + power * 1.3);
+    if (power > 3 && !calm) this.fx.push({ kind: 'flash', t: now, d: 240, a: Math.min(0.32, power * 0.045) });
     this.redraw();
   }
 
-  text(lines, r, c) {
-    const x = Math.min(this.size - this.cs * 1.8, Math.max(this.cs * 1.8, (c + 0.5) * this.cs));
-    const y = Math.max(this.cs * 1.2, (r + 0.5) * this.cs);
+  /** Yerleşen parça hafifçe esner. */
+  landFx(cells) {
+    const t = performance.now();
+    for (const i of cells) this.landed.set(i, t);
+    this.redraw();
+  }
+
+  text(lines, r, c, power = 1) {
+    const x = Math.min(this.size - this.cs * 2.3, Math.max(this.cs * 2.3, (c + 0.5) * this.cs));
+    const y = Math.min(this.size - this.cs, Math.max(this.cs * 1.4, (r + 0.5) * this.cs));
     this.fx = this.fx.filter((f) => f.kind !== 'text'); // yazılar üst üste binmesin
-    this.fx.push({ kind: 'text', lines, x, y, t: performance.now() + 60, d: 1150 });
+    this.fx.push({ kind: 'text', lines, x, y, t: performance.now() + 60, d: 1150, big: Math.min(1.45, 1 + power * 0.07) });
+    this.redraw();
+  }
+
+  /** Oyun bitince camlar yukarıdan aşağı söner. */
+  dim(on) {
+    this.dimAt = on ? performance.now() : 0;
     this.redraw();
   }
 
@@ -274,47 +360,88 @@ export class Stage {
     }
     g.translate(this.x0, this.y0);
 
+    // Kombo ısındıkça çerçeve ışıldar
+    const want = Math.min(1, Math.max(0, state.combo - 1) / 6);
+    this.heat += (want - this.heat) * 0.12;
+    if (Math.abs(want - this.heat) > 0.01) busy = true;
+    g.save();
+    if (this.heat > 0.02) {
+      g.shadowColor = this.p.accent;
+      g.shadowBlur = 34 * this.heat;
+    }
     g.fillStyle = this.p.panel;
-    rounded(g, -8, -8, size + 16, size + 16, 16);
+    rounded(g, -8, -8, size + 16, size + 16, 14);
     g.fill();
-    g.strokeStyle = this.aiming ? this.p.accent : this.p.cell;
-    g.lineWidth = this.aiming ? 3 : 2;
+    g.restore();
+    g.strokeStyle = this.aiming || this.heat > 0.3 ? this.p.accent : this.p.edge;
+    g.lineWidth = 3;
     g.stroke();
 
     const lit = new Set(this.drag?.cells);
     const popping = new Set();
     for (const f of this.fx) if (f.kind === 'pop') popping.add(f.r * N + f.c);
     for (let i = 0; i < N * N; i++) {
-      const x = (i % N) * cs;
-      const y = Math.floor(i / N) * cs;
+      if (state.board[i]) continue;
+      g.fillStyle = this.p.cell;
+      rounded(g, (i % N) * cs + 1.2, Math.floor(i / N) * cs + 1.2, cs - 2.4, cs - 2.4, cs * 0.1);
+      g.fill();
+    }
+    if (!this.p.light) {
+      // Camdan süzülen ışık komşu boşluklara vurur
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = 0.3;
+      state.board.forEach((v, i) => {
+        if (v) g.drawImage(this.glows[colorOf(v) - 1], (i % N - 0.6) * cs, (Math.floor(i / N) - 0.6) * cs, cs * 2.2, cs * 2.2);
+      });
+      g.globalCompositeOperation = 'source-over';
+      g.globalAlpha = 1;
+    }
+    for (let i = 0; i < N * N; i++) {
       const v = state.board[i];
-      if (!v) {
-        g.fillStyle = this.p.cell;
-        rounded(g, x + 1.5, y + 1.5, cs - 3, cs - 3, cs * 0.16);
+      if (!v || popping.has(i)) continue;
+      let s = cs;
+      if (this.landed.has(i)) {
+        const k = (now - this.landed.get(i)) / 240;
+        if (k >= 1) this.landed.delete(i);
+        else {
+          s = cs * (1 + Math.sin(k * Math.PI * 2) * 0.13 * (1 - k));
+          busy = true;
+        }
+      }
+      const x = (i % N + 0.5) * cs - s / 2;
+      const y = (Math.floor(i / N) + 0.5) * cs - s / 2;
+      this.block(v, x, y, s);
+      if (this.dimAt) {
+        const k = Math.min(1, Math.max(0, (now - this.dimAt - Math.floor(i / N) * 70) / 260));
+        g.fillStyle = `rgba(14,16,26,${0.68 * k})`;
+        rounded(g, x + 1, y + 1, s - 2, s - 2, cs * 0.12);
         g.fill();
-      } else if (!popping.has(i)) this.block(v, x, y, cs);
+        if (k < 1) busy = true;
+      }
     }
 
     if (this.drag?.target) {
       const p = state.tray[this.drag.slot];
-      this.piece(p, this.drag.target.c * cs, this.drag.target.r * cs, cs, 0.45);
+      this.piece(p, this.drag.target.c * cs, this.drag.target.r * cs, cs, 0.5);
       if (lit.size) {
-        g.fillStyle = '#fff';
-        g.globalAlpha = 0.34;
+        const pulse = 0.36 + Math.sin(now / 90) * 0.12;
+        g.fillStyle = `rgba(255,255,255,${pulse})`;
         for (const i of lit) {
-          rounded(g, (i % N) * cs + 1, Math.floor(i / N) * cs + 1, cs - 2, cs - 2, cs * 0.16);
+          rounded(g, (i % N) * cs + 1, Math.floor(i / N) * cs + 1, cs - 2, cs - 2, cs * 0.12);
           g.fill();
         }
-        g.globalAlpha = 1;
+        busy = true;
       }
     }
 
     this.fx = this.fx.filter((f) => now < f.t + f.d);
-    for (const f of this.fx) this.drawFx(f, Math.max(0, (now - f.t) / f.d));
+    for (const layer of [false, true]) {
+      for (const f of this.fx) if ((f.kind === 'text') === layer) this.drawFx(f, Math.max(0, (now - f.t) / f.d), now >= f.t);
+    }
     busy ||= this.fx.length > 0;
     g.restore();
 
-    const deal = Math.min(1, (now - this.dealtAt) / 260);
+    const deal = Math.min(1, (now - this.dealtAt) / 300);
     if (deal < 1) busy = true;
     state.tray.forEach((p, slot) => {
       if (!p || this.drag?.slot === slot) return;
@@ -327,9 +454,10 @@ export class Stage {
         else this.back = null;
         return;
       }
-      const s = cs * TRAY * (0.4 + 0.6 * ease(Math.max(0, deal)));
+      const k = Math.min(1, Math.max(0, (now - this.dealtAt - slot * 50) / 200));
+      const s = cs * TRAY * (0.4 + 0.6 * ease(k));
       const at = this.slotPos(slot, s);
-      this.piece(p, at.x, at.y, s, fits(state.board, p) ? 1 : 0.35);
+      this.piece(p, at.x, at.y, s, fits(state.board, p) ? 1 : 0.3);
     });
 
     if (this.drag) {
@@ -343,34 +471,71 @@ export class Stage {
     return busy;
   }
 
-  drawFx(f, k) {
-    const { g, cs } = this;
+  drawFx(f, k, begun) {
+    const { g, cs, size } = this;
     if (f.kind === 'pop') {
-      const s = cs * (k < 0.25 ? 1 + k * 0.6 : 1.15 * (1 - (k - 0.25) / 0.75));
+      const s = cs * (k < 0.3 ? 1 + k * 0.7 : 1.21 * (1 - (k - 0.3) / 0.7));
       this.block(f.v, (f.c + 0.5) * cs - s / 2, (f.r + 0.5) * cs - s / 2, s);
-    } else if (f.kind === 'bit') {
-      if (!k) return;
+      if (k < 0.45) {
+        g.fillStyle = `rgba(255,255,255,${0.75 * (k / 0.45)})`;
+        rounded(g, (f.c + 0.5) * cs - s / 2, (f.r + 0.5) * cs - s / 2, s, s, cs * 0.12);
+        g.fill();
+      }
+      return;
+    }
+    if (!begun) return;
+    if (f.kind === 'shard') {
       const sec = k * f.d / 1000;
-      g.globalAlpha = 1 - k;
-      g.fillStyle = f.color;
       g.save();
-      g.translate(f.x + f.vx * sec, f.y + f.vy * sec + cs * 9 * sec * sec);
-      g.rotate(k * 5 + f.vx);
-      g.fillRect(-f.s / 2, -f.s / 2, f.s, f.s);
+      g.globalAlpha = Math.min(1, (1 - k) * 1.6);
+      g.fillStyle = f.color;
+      g.translate(f.x + f.vx * sec, f.y + f.vy * sec + cs * 11 * sec * sec);
+      g.rotate(sec * f.spin);
+      g.beginPath();
+      g.moveTo(-f.s, -f.s * 0.6);
+      g.lineTo(f.s, -f.s * 0.2);
+      g.lineTo(-f.s * 0.2, f.s);
+      g.fill();
       g.restore();
-      g.globalAlpha = 1;
-    } else {
+    } else if (f.kind === 'beam') {
+      const w = cs * (1 - k) * 0.9;
+      const from = (f.o + 0.5) * cs;
+      const reach = ease(Math.min(1, k * 2.2));
+      const a = from - from * reach - 8;
+      const b = from + (size - from) * reach + 8;
+      g.save();
+      g.globalCompositeOperation = this.p.light ? 'source-over' : 'lighter';
+      g.fillStyle = `rgba(255,246,214,${0.8 * (1 - k)})`;
+      if (f.r !== undefined) g.fillRect(a, (f.r + 0.5) * cs - w / 2, b - a, w);
+      else g.fillRect((f.c + 0.5) * cs - w / 2, a, w, b - a);
+      g.restore();
+    } else if (f.kind === 'ring') {
+      g.strokeStyle = `rgba(255,255,255,${0.7 * (1 - k)})`;
+      g.lineWidth = cs * 0.22 * (1 - k) + 1;
+      g.beginPath();
+      g.arc(f.x, f.y, f.s * ease(k), 0, 7);
+      g.stroke();
+    } else if (f.kind === 'flash') {
+      g.fillStyle = `rgba(255,250,235,${f.a * (1 - k)})`;
+      g.fillRect(-this.x0, -this.y0, this.W, this.H);
+    } else if (f.kind === 'fly') {
+      const e = k * k;
+      const s = cs * (0.75 - 0.3 * k);
+      this.token(f.x + (size / 2 - f.x) * e, f.y + (-this.y0 - cs * 0.4 - f.y) * e - Math.sin(k * Math.PI) * cs * 0.4, s * 0.42);
+    } else if (f.kind === 'text') {
       const pop = this.reduced ? 1 : Math.min(1, k * 7);
+      const over = 1 + Math.sin(Math.min(1, k * 5) * Math.PI) * 0.18;
       g.save();
       g.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
       g.translate(f.x, f.y - k * cs * 0.8);
-      g.scale(0.6 + 0.4 * ease(pop), 0.6 + 0.4 * ease(pop));
+      const z = (0.5 + 0.5 * ease(pop)) * (this.reduced ? 1 : over) * f.big;
+      g.scale(z, z);
       g.textAlign = 'center';
       g.lineJoin = 'round';
       f.lines.forEach((line, i) => {
         g.font = `800 ${Math.round(cs * (i ? 0.62 : 0.9))}px "Baloo 2", sans-serif`;
-        g.lineWidth = cs * 0.18;
-        g.strokeStyle = 'rgba(10,16,24,.75)';
+        g.lineWidth = cs * 0.2;
+        g.strokeStyle = 'rgba(16,14,28,.88)';
         g.strokeText(line, 0, i * cs * 0.78);
         g.fillStyle = i ? '#fff' : '#ffd866';
         g.fillText(line, 0, i * cs * 0.78);

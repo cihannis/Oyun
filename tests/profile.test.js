@@ -39,11 +39,11 @@ test('görevler: günde 3 farklı, ilerler, bir kez alınır', () => {
 test('geçiş reklamı sıklık sınırları', () => {
   const p = P.newProfile();
   const now = 1e12;
-  p.games = 2;
+  p.games = 4;
   assert.equal(P.shouldShowInterstitial(p, now), false);
-  p.games = 3;
+  p.games = 5;
   assert.equal(P.shouldShowInterstitial(p, now), true);
-  p.gamesAtLastAd = 3; p.lastAdAt = now; p.games = 5;
+  p.gamesAtLastAd = 5; p.lastAdAt = now; p.games = 7;
   assert.equal(P.shouldShowInterstitial(p, now + 60_000), false);
   assert.equal(P.shouldShowInterstitial(p, now + 200_000), true);
   p.removeAds = true;
@@ -77,4 +77,27 @@ test('bozuk kayıt sıfırdan başlatır, eski kayıt tamamlanır', () => {
   const p = P.loadProfile('{"gems":7}');
   assert.equal(p.gems, 7);
   assert.equal(p.theme, 'aurora');
+});
+
+test('bölüm ödülü bir kez verilir, resim 6 bölümde tamamlanır', () => {
+  const p = P.newProfile();
+  p.gems = 0;
+  assert.deepEqual(P.winLevel(p, 0, 3), { gems: 11, picture: -1 });
+  assert.deepEqual(P.winLevel(p, 0, 2), { gems: 0, picture: -1 });
+  assert.equal(p.levelStars[0], 3);
+  for (let i = 1; i < 5; i++) P.winLevel(p, i, 1);
+  assert.deepEqual(P.winLevel(p, 5, 1), { gems: 47, picture: 0 });
+  assert.equal(P.nextLevel(p), 6);
+});
+
+test('haftalık etkinlik sırayla alınır, pazartesi sıfırlanır', () => {
+  const p = P.newProfile();
+  const sunday = new Date(2027, 0, 3, 23);
+  P.ensureWeek(p, sunday);
+  p.weekly.n = 80;
+  assert.deepEqual([P.claimWeekly(p), P.claimWeekly(p), P.claimWeekly(p)], [15, 25, 0]);
+  P.ensureWeek(p, sunday);
+  assert.equal(p.weekly.n, 80);
+  P.ensureWeek(p, new Date(2027, 0, 4, 0, 5));
+  assert.deepEqual([p.weekly.n, p.weekly.claimed], [0, 0]);
 });
