@@ -1,3 +1,14 @@
+// Maven Central yoğunlukta 429 döndürebiliyor; Google'ın resmi aynasını kullan.
+gradle.beforeProject { p ->
+    [p.buildscript.repositories, p.repositories].each { repos ->
+        repos.withType(MavenArtifactRepository).configureEach { repo ->
+            if (repo.url.host == 'repo.maven.apache.org') {
+                repo.url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+            }
+        }
+    }
+}
+
 include ':app'
 include ':capacitor-cordova-android-plugins'
 project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')
