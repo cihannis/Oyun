@@ -141,6 +141,12 @@ export function grantPurchase(p, product, transactionId) {
 }
 
 /** Bölümü kazandı. { gems, picture } döner; picture: bu galibiyetle tamamlanan resmin numarası ya da -1 */
+/** Aynı bölümde takılana yardım: her kayıpta +2 hamle (en çok +6) ve daha uygun parçalar. */
+export function easedLevel(p, index, level) {
+  const extra = index === nextLevel(p) ? Math.min(3, p.fails) * 2 : 0;
+  return extra ? { ...level, moves: level.moves + extra, help: 1 } : level;
+}
+
 export function winLevel(p, index, stars) {
   const first = !p.levelStars[index];
   p.levelStars[index] = Math.max(p.levelStars[index] ?? 0, stars);

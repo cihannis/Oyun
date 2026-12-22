@@ -101,3 +101,14 @@ test('haftalık etkinlik sırayla alınır, pazartesi sıfırlanır', () => {
   P.ensureWeek(p, new Date(2027, 0, 4, 0, 5));
   assert.deepEqual([p.weekly.n, p.weekly.claimed], [0, 0]);
 });
+
+test('takılan oyuncuya yardım yalnızca sıradaki bölümde ve sınırlı', () => {
+  const p = P.loadProfile(null);
+  const level = { board: [], goals: [], moves: 10, help: 0.8 };
+  assert.equal(P.easedLevel(p, 0, level), level);
+  p.fails = 1;
+  assert.equal(P.easedLevel(p, 0, level).moves, 12);
+  p.fails = 9;
+  assert.equal(P.easedLevel(p, 0, level).moves, 16);
+  assert.equal(P.easedLevel(p, 1, level), level);
+});

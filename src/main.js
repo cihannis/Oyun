@@ -137,7 +137,8 @@ function startGame(index, resume) {
   screen = 'game';
   level = index;
   const saved = index < 0 ? profile.run : profile.levelRun?.index === index ? profile.levelRun.state : null;
-  game = new Game(resume ? saved : null, Math.random, index < 0 ? null : LEVELS[index]);
+  game = new Game(resume ? saved : null, Math.random, index < 0 ? null : P.easedLevel(profile, index, LEVELS[index]));
+  const extra = index < 0 || game.state.moves ? 0 : game.state.moveLimit - LEVELS[index].moves;
   const tool = (id) => `<button class="tool" data-tool="${id}">${icon[id]}${t(id)}<span>${icon.gem}${P.PRICES[id]}</span></button>`;
   const head = index < 0
     ? `<b data-score></b><small>${t('best')} <span data-best></span></small>`
@@ -162,6 +163,7 @@ function startGame(index, resume) {
   syncGame();
   saveRun();
   if (!profile.removeAds) ads.showBanner();
+  if (extra > 0) toast(t('eased', extra));
   if (!profile.tutorial) showHow();
   else settle();
 }

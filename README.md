@@ -6,6 +6,7 @@ Vitray temalı 8x8 blok bulmacası: 60 macera bölümü, sonsuz mod, 10 pencere.
 - `npm run sync`: Android projesine aktar
 - `npm run assets`: simge ve mağaza görsellerini üret
 - `npm run levels`: macera bölümlerini bot ölçümüyle yeniden üret
+- `node tools/measure.mjs`: acemi ve iyi oyuncu botuyla zorluk ölçümü
 - `npm run demo`: tek dosyalık web demosu
 
 Yayınlama adımları: [YAYINLAMA.md](YAYINLAMA.md)

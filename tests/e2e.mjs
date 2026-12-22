@@ -283,6 +283,7 @@ const tests = {
     await page.click('[data-a=retry]');
     await page.waitForFunction(() => window.__game.game.state.moves === 0);
     assert.equal(await G(page, () => window.__game.profile.fails), 1);
+    assert.equal(await G(page, () => window.__game.game.state.left - window.__game.LEVELS[1].moves), 2, 'takılana +2 hamle');
     assert.equal(await G(page, () => window.__game.profile.levelStars.length), 1);
     return page;
   },

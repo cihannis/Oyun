@@ -75,3 +75,13 @@ export function solvable(board, pieces, budget = { n: 4000 }) {
   }
   return false;
 }
+
+/** Parça şu an tek hamlede bir çizgi tamamlayabilir mi? */
+export function clearsLine(board, piece) {
+  for (let i = 0; i < N * N; i++) {
+    const r = Math.floor(i / N);
+    const c = i % N;
+    if (canPlace(board, piece, r, c) && fullLines(stamp(board, piece, r, c)).cells.length) return true;
+  }
+  return false;
+}

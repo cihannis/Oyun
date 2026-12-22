@@ -1,5 +1,5 @@
 import { SHAPES, randomPiece, GEM_CHANCE } from './pieces.js';
-import { N, emptyBoard, canPlace, fits, fullLines, stamp, clearCells, solvable, colorOf, hasGem, iceOf } from './board.js';
+import { N, emptyBoard, canPlace, fits, fullLines, stamp, clearCells, solvable, clearsLine, colorOf, hasGem, iceOf } from './board.js';
 
 export const COMBO_GRACE = 3; // bu kadar hamle temizleme olmazsa kombo biter
 export const PURE_GEMS = 3; // tek renk çizgi ödülü
@@ -10,7 +10,7 @@ const STAR_CHANCE = 0.4; // yıldız toplama bölümünde parçada yıldız olas
 
 /** Oyunun tamamı düz veri olan `state` içinde yaşar; doğrudan kaydedilebilir. */
 export class Game {
-  /** level verilirse macera bölümü başlar: { board, goals: [{type, need}], moves } */
+  /** level verilirse macera bölümü başlar: { board, goals: [{type, need}], moves, help } */
   constructor(state, rng = Math.random, level = null) {
     this.rng = rng;
     this.prev = null; // tek adım geri alma
@@ -26,6 +26,7 @@ export class Game {
         this.state.goals = level.goals.map((g) => ({ ...g, n: 0 }));
         this.state.left = level.moves;
         this.state.moveLimit = level.moves;
+        this.state.help = level.help;
       }
       this.deal();
     }
@@ -65,18 +66,30 @@ export class Game {
     return Math.max(0.55, 1 - this.state.score / 12000);
   }
 
+  /** Yardım: bu olasılıkla, birkaç aday üçlüden en çok çizgi açanı gelir. */
+  help() {
+    if (this.adventure) return this.state.help ?? 0.7;
+    return Math.max(0.35, 0.9 - this.state.score / 20000);
+  }
+
   deal() {
     const { board } = this.state;
     const free = board.filter((v) => !v).length;
-    const maxCells = free < 20 ? 4 : free < 32 ? 5 : 9;
+    const maxCells = free < 26 ? 4 : free < 40 ? 5 : 9;
     const gemChance = !this.adventure ? GEM_CHANCE : this.state.goals.some((g) => g.type === 'stars') ? STAR_CHANCE : 0;
     const three = () => [0, 1, 2].map(() => randomPiece(this.rng, maxCells, gemChance));
     const sure = this.rng() < this.guarantee();
+    // Garanti yoksa bile en az bir parça mutlaka sığmalı.
+    const good = (t) => (sure ? solvable(board, t) : t.some((p) => fits(board, p)));
+    const wanted = this.rng() < this.help() ? 5 : 1;
     let tray = three();
-    for (let i = 0; i < 40; i++) {
-      // Garanti yoksa bile en az bir parça mutlaka sığmalı.
-      if (sure ? solvable(board, tray) : tray.some((p) => fits(board, p))) break;
-      tray = three();
+    let best = -1;
+    for (let i = 0, found = 0; i < 40 && found < wanted; i++) {
+      const t = i ? three() : tray;
+      if (!good(t)) continue;
+      found++;
+      const v = wanted > 1 ? t.filter((p) => clearsLine(board, p)).length : 0;
+      if (v > best) [tray, best] = [t, v];
     }
     if (!tray.some((p) => fits(board, p))) tray[0] = { ...tray[0], s: 0, g: -1 };
     this.state.tray = tray;

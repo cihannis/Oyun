@@ -2,7 +2,10 @@
 import { SHAPES } from '../src/core/pieces.js';
 import { hasGem, iceOf } from '../src/core/board.js';
 
-export function botMove(game, rng, noise = 6) {
+export const GOOD = 3;
+export const CASUAL = 12; // gürültü yüksek: çizgiyi sık kaçırır
+
+export function botMove(game, rng, noise = GOOD) {
   const { board, tray } = game.state;
   const goals = new Set((game.state.goals ?? []).filter((g) => g.n < g.need).map((g) => g.type));
   // Hedef taşıyan satır ve sütunları doldurmaya değer ver.
