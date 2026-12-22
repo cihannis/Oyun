@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Kargo bulmacası denemesi</title>
+<meta name="claude:search" content="10 bölümlük kargo bulmacası denemesi. Otoparktaki renkli kargo araçlarına dokunup bantlardaki aynı renkli kolileri yükletirsin; büyük koliler açılınca her banda yeni koli düşer. Otobüs sıkışıklığı (bus jam) türünde, yukarıdan görünen renkli bir mobil oyun.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap">
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { background: #f3dfc1; color: #2b2320; font: 700 16px/1.35 Nunito, system-ui, sans-serif; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+main { height: 100%; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; background: #f3dfc1; }
+header { display: grid; grid-template-columns: 46px 1fr 46px; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 6px; text-align: center; }
+h1 { margin: 0; font-size: 22px; font-weight: 900; line-height: 1.1; }
+#bar { height: 9px; border-radius: 5px; background: #d9c09a; overflow: hidden; margin-top: 5px; }
+#bar i { display: block; height: 100%; width: 0; background: #d9402e; transition: width .3s; }
+#hint { margin: 0; padding: 0 16px 7px; text-align: center; font-size: 15px; line-height: 1.25; }
+#hint:empty { display: none; }
+#stage { flex: 1; min-height: 0; position: relative; }
+canvas { position: absolute; inset: 0; }
+footer { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 9px 12px calc(env(safe-area-inset-bottom, 0px) + 9px); background: #59636e; }
+button { font: inherit; font-weight: 800; color: inherit; border: 0; border-radius: 14px; min-height: 46px; background: #fff7ea; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 9px; }
+button:focus-visible { outline: 3px solid #2176e0; outline-offset: 2px; }
+button:active:not(:disabled) { transform: translateY(2px); }
+button:disabled { opacity: .45; }
+button.on { background: #ffb703; }
+svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+#mute[aria-pressed=true] .wave { display: none; }
+#mute[aria-pressed=false] .off { display: none; }
+#panel { position: fixed; inset: 0; background: #1f293399; display: grid; place-items: center; padding: 20px; }
+#panel section { background: #fff7ea; border-radius: 24px; padding: 24px 20px 20px; width: 100%; max-width: 360px; display: grid; gap: 12px; text-align: center; animation: up .25s cubic-bezier(.2, .9, .3, 1.2); }
+#panel h2 { margin: 0; font-size: 30px; font-weight: 900; line-height: 1.1; }
+#panel p { margin: 0; }
+#panel button { background: #ead7b8; min-height: 52px; font-size: 18px; flex-direction: column; gap: 0; }
+#panel button.main { background: #d9402e; color: #fff; }
+#panel small { font-size: 13px; }
+.tries { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; align-items: end; }
+.tries div { display: grid; justify-items: center; font-size: 14px; }
+.tries i { width: 100%; background: #2176e0; border-radius: 4px 4px 0 0; }
+@keyframes up { from { transform: translateY(40px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <button id="retry"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.200M4 4v4.500h4.500"/></svg></button>
+    <div><h1 id="level"></h1><div id="bar"><i></i></div></div>
+    <button id="mute" aria-label="Ses"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="wave" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="m16 9.500 5 5m0-5-5 5"/></svg></button>
+  </header>
+  <p id="hint" role="status"></p>
+  <div id="stage"><canvas></canvas></div>
+  <footer>
+    <button id="dock"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8.500v7M8.500 12h7"/></svg><span></span></button>
+    <button id="crane"><svg viewBox="0 0 24 24"><path d="M6 20V4h13M6 8l4-4M4 20h5M17 4v7M17 11a2.500 2.500 0 1 1-2.500 2.500"/></svg><span></span></button>
+  </footer>
+</main>
+<div id="panel" hidden></div>
+<script type="module" src="./game.js"></script>
+</body>
+</html>

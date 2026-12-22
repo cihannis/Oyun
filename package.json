@@ -10,7 +10,9 @@
     "test:e2e": "node tests/e2e.mjs",
     "sync": "vite build && cap sync android",
     "assets": "node tools/make-assets.mjs",
-    "demo": "node tools/make-demo.mjs"
+    "demo": "node tools/make-demo.mjs",
+    "kargo": "vite kargo",
+    "test:kargo": "node tests/kargo-e2e.mjs"
   },
   "dependencies": {
     "@capacitor-community/admob": "^8.5.1",
