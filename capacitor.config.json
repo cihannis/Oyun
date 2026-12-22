@@ -1,0 +1,11 @@
+{
+  "appId": "com.lumablok.game",
+  "appName": "Lumablok",
+  "webDir": "dist",
+  "backgroundColor": "#0b2230",
+  "android": { "zoomEnabled": false },
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#0b2230", "androidScaleType": "CENTER_CROP" },
+    "SystemBars": { "style": "DARK" }
+  }
+}

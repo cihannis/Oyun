@@ -1,0 +1,17 @@
+{
+  "privacyPolicyUrl": "",
+  "admob": {
+    "testMode": true,
+    "appId": "ca-app-pub-3940256099942544~3347511713",
+    "banner": "ca-app-pub-3940256099942544/9214589741",
+    "interstitial": "ca-app-pub-3940256099942544/1033173712",
+    "rewarded": "ca-app-pub-3940256099942544/5224354917"
+  },
+  "products": [
+    { "id": "starter_pack", "type": "non_consumable", "gems": 500, "removeAds": true },
+    { "id": "remove_ads", "type": "non_consumable", "removeAds": true },
+    { "id": "gems_200", "type": "consumable", "gems": 200 },
+    { "id": "gems_700", "type": "consumable", "gems": 700 },
+    { "id": "gems_2000", "type": "consumable", "gems": 2000 }
+  ]
+}

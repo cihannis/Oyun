@@ -1,0 +1,42 @@
+name: Android
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      HAS_KEY: ${{ secrets.KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+      - run: npm test
+      - run: npm run sync
+      - name: Test APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with: { name: lumablok-test-apk, path: android/app/build/outputs/apk/debug/*.apk }
+      - name: İmzalı AAB (Play Store)
+        if: env.HAS_KEY == 'true'
+        working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          LUMABLOK_KEYSTORE: ${{ runner.temp }}/release.jks
+          LUMABLOK_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          LUMABLOK_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          LUMABLOK_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$LUMABLOK_KEYSTORE"
+          ./gradlew bundleRelease --no-daemon
+      - if: env.HAS_KEY == 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: lumablok-play-aab, path: android/app/build/outputs/bundle/release/*.aab }
