@@ -68,10 +68,21 @@ const tests = {
     const page = await open();
     await shot(page, 'home');
     await page.click('[data-go=level]');
-    await page.waitForSelector('.how');
-    await shot(page, 'how');
-    await page.click('[data-a=ok]');
-    await shot(page, 'level1');
+    await page.waitForFunction(() => window.__game.stage.guide?.slot === 0);
+    if (shots) { await page.waitForTimeout(900); await shot(page, 'guide'); }
+    assert.ok(await page.isDisabled('[data-tool=refresh]'));
+    await drag(page, 0, 0, 0); // eğitimde yalnızca gösterilen yer kabul edilir
+    await drag(page, 2, 0, 4);
+    assert.equal(await G(page, () => window.__game.game.state.moves), 0);
+    await drag(page, 0, 5, 5);
+    await page.reload(); // yarıda kesilen eğitim kaldığı yerden sürer
+    await page.click('[data-go=level]');
+    await page.waitForFunction(() => window.__game.stage.guide?.slot === 1);
+    await shot(page, 'guide2');
+    await drag(page, 1, 5, 2);
+    assert.deepEqual(await G(page, () => [window.__game.game.state.goals[0].n, window.__game.profile.tutorial, window.__game.stage.guide]), [2, true, null]);
+    assert.ok(!(await page.isDisabled('[data-tool=refresh]')));
+    assert.ok(await G(page, () => window.__events.some(([n]) => n === 'tutorial_complete')));
     await page.click('[data-go=home]');
     await page.click('[data-go=endless]');
     for (let i = 0; i < 25; i++) {
@@ -311,7 +322,7 @@ const tests = {
     await shot(page, 'home22');
     await page.click('.nav [data-go=collection]');
     await shot(page, 'collection');
-    assert.equal(await page.locator('.gallery button:disabled').count(), 6);
+    assert.equal(await page.locator('.gallery button:disabled').count(), 30);
     await page.click('[data-a=open][data-v="3"]');
     await shot(page, 'picture');
     assert.ok(await page.isDisabled('[data-a=play][data-v="23"]'));
@@ -326,8 +337,63 @@ const tests = {
     return page;
   },
 
+  async 'taş, anahtar ve kilit: çizilir, kırılır, açılır'() {
+    const page = await open(undefined, undefined, { ...base, levelStars: Array(27).fill(3) });
+    await page.click('[data-go=level]');
+    await G(page, () => {
+      const { game: g, stage } = window.__game;
+      const b = g.state.board.map(() => 0);
+      [0, 7, 56, 63].forEach((i) => { b[i] = 256; });
+      for (let i = 24; i < 31; i++) b[i] = 1 + (i % 5);
+      b[26] = 3 | 64;
+      b[28] = 128 | 2;
+      [10, 13, 50, 53].forEach((i) => { b[i] = 128 | 4; });
+      g.state.board = b;
+      g.state.goals = [{ type: 'locks', need: 5, n: 0 }, { type: 'lines', need: 9, n: 0 }];
+      g.state.tray = [{ s: 0, c: 1, g: -1 }, { s: 9, c: 3, g: -1 }, { s: 9, c: 5, g: -1 }];
+      window.__game.startGame(27, true);
+      window.__game.stage.setState(window.__game.game.state);
+    });
+    await shot(page, 'locks');
+    await drag(page, 0, 3, 7);
+    await page.waitForTimeout(330);
+    if (shots) await page.screenshot({ path: `${shots}/unlock.png` });
+    assert.deepEqual(await G(page, () => [window.__game.game.state.goals[0].n, window.__game.game.state.board[10], window.__game.game.state.board[0]]), [5, 4, 256]);
+    return page;
+  },
+
+  async 'pencere bitince puan istenir ve ara reklam çıkmaz'() {
+    const page = await open(undefined, undefined, { ...base, games: 20, levelStars: Array(11).fill(3) });
+    await page.click('[data-go=level]');
+    await G(page, () => { const g = window.__game.game; g.state.goals.forEach((x) => { x.n = x.need; }); window.__game.settle(); });
+    await page.click('[data-a=next]');
+    await page.waitForFunction(() => window.__game.game?.state.moves === 0 && !document.querySelector('.shade'));
+    const ev = await G(page, () => window.__events.map(([n]) => n));
+    assert.ok(ev.includes('review_asked') && ev.includes('picture_done') && !ev.includes('ad_interstitial'), ev.join());
+    assert.equal(await page.locator('.demo-ad').count(), 0);
+    return page;
+  },
+
+  async 'müzik ve hatırlatma ayarları'() {
+    const page = await open(undefined, undefined, base);
+    await page.context().grantPermissions(['notifications']);
+    await page.click('.nav [data-go=daily]');
+    await page.click('[data-a=claim]');
+    await page.click('[data-a=remind]');
+    await page.waitForFunction(() => window.__game.profile.reminders === true);
+    assert.equal(await page.locator('[data-a=remind]').count(), 0);
+    await page.click('[data-a=back]');
+    await page.click('[data-go=settings]');
+    await shot(page, 'settings');
+    for (const id of ['music', 'reminders']) {
+      await page.click(`[data-a=toggle][data-v=${id}]`);
+      await page.waitForFunction((k) => window.__game.profile[k] === false, id);
+    }
+    return page;
+  },
+
   async 'son bölümden sonra oyun sorunsuz'() {
-    const page = await open(undefined, undefined, { ...base, levelStars: Array(60).fill(2) });
+    const page = await open(undefined, undefined, { ...base, levelStars: Array(204).fill(2) });
     await page.click('.btn.main');
     await page.waitForSelector('.gallery');
     return page;

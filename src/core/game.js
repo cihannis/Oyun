@@ -1,5 +1,5 @@
 import { SHAPES, randomPiece, GEM_CHANCE } from './pieces.js';
-import { N, emptyBoard, canPlace, fits, fullLines, stamp, clearCells, solvable, clearsLine, colorOf, hasGem, iceOf } from './board.js';
+import { N, emptyBoard, canPlace, fits, fullLines, stamp, clearCells, solvable, clearsLine, colorOf, hasGem, iceOf, isLock, solid, WALL } from './board.js';
 
 export const COMBO_GRACE = 3; // bu kadar hamle temizleme olmazsa kombo biter
 export const PURE_GEMS = 3; // tek renk çizgi ödülü
@@ -47,10 +47,13 @@ export class Game {
     return this.isOver() ? 'stuck' : 'play';
   }
 
-  /** Kırılan hücrelerin hedeflere katkısı */
+  /** Kırılan hücrelerin hedeflere katkısı; açılan kilitlerin hücrelerini döndürür. */
   countBroken(before, cells) {
+    const opened = before.map((v, i) => i).filter((i) => isLock(before[i]) && !isLock(this.state.board[i]));
+    this.score('locks', opened.length);
     this.score('ice', cells.filter((i) => iceOf(before[i]) === 1).length);
     this.score('stars', cells.filter((i) => hasGem(before[i]) && iceOf(before[i]) < 2).length);
+    return opened;
   }
 
   static valid(s) {
@@ -122,7 +125,7 @@ export class Game {
       s.idle = 0;
       gained += 10 * lines * (lines + 1) / 2 * s.combo;
       gems = cells.filter((i) => hasGem(placed[i])).length;
-      const line = (f) => Array.from({ length: N }, (_, j) => colorOf(placed[f(j)]));
+      const line = (f) => Array.from({ length: N }, (_, j) => placed[f(j)]).filter((v) => v !== WALL).map(colorOf);
       const all = [...rows.map((y) => line((j) => y * N + j)), ...cols.map((x) => line((j) => j * N + x))];
       pure = all.filter((l) => l.every((v) => v === l[0])).length;
       gained += pure * PURE_SCORE;
@@ -133,8 +136,8 @@ export class Game {
     }
 
     s.board = clearCells(placed, cells);
-    this.countBroken(placed, cells);
-    const clean = lines > 0 && s.board.every((v) => !v);
+    const opened = this.countBroken(placed, cells);
+    const clean = lines > 0 && s.board.every((v) => !v || v === WALL);
     if (clean) gained += CLEAN_SCORE;
     s.score += gained;
     s.gems += gems;
@@ -147,7 +150,7 @@ export class Game {
     s.tray[slot] = null;
     if (s.tray.every((p) => !p)) this.deal();
     return {
-      placed, cells, rows, cols, lines, gained, gems, pure, clean, combo: s.combo, color: piece.c, status: this.status(),
+      placed, cells, rows, cols, lines, gained, gems, pure, clean, opened, combo: s.combo, color: piece.c, status: this.status(),
     };
   }
 
@@ -172,15 +175,14 @@ export class Game {
     const cells = [];
     for (let y = r - 1; y <= r + 1; y++) {
       for (let x = c - 1; x <= c + 1; x++) {
-        if (y >= 0 && x >= 0 && y < N && x < N && this.state.board[y * N + x]) cells.push(y * N + x);
+        if (y >= 0 && x >= 0 && y < N && x < N && this.state.board[y * N + x] && !solid(this.state.board[y * N + x])) cells.push(y * N + x);
       }
     }
     if (!cells.length) return null;
     this.prev = null;
     const before = this.state.board;
     this.state.board = clearCells(before, cells);
-    this.countBroken(before, cells);
-    return { placed: before, cells };
+    return { placed: before, cells, opened: this.countBroken(before, cells) };
   }
 
   /** Macerada devam: ek hamle verir, sıkışmışsa yer de açar. */
@@ -202,17 +204,17 @@ export class Game {
   revive() {
     const before = this.state.board;
     const count = (f) => Array.from({ length: N }, (_, i) => i)
-      .map((i) => [i, Array.from({ length: N }, (_, j) => before[f(i, j)]).filter(Boolean).length])
+      .map((i) => [i, Array.from({ length: N }, (_, j) => before[f(i, j)]).filter((v) => v && !solid(v)).length])
       .sort((a, b) => b[1] - a[1]).map(([i]) => i);
     const rows = count((i, j) => i * N + j).slice(0, 3);
     const cols = count((i, j) => j * N + i).slice(0, 1);
     const cells = before.map((v, i) => i)
-      .filter((i) => before[i] && (rows.includes(Math.floor(i / N)) || cols.includes(i % N)));
+      .filter((i) => before[i] && !solid(before[i]) && (rows.includes(Math.floor(i / N)) || cols.includes(i % N)));
     this.prev = null;
     this.state.board = clearCells(before, cells);
-    this.countBroken(before, cells);
+    const opened = this.countBroken(before, cells);
     this.state.revives++;
     this.deal();
-    return { placed: before, cells };
+    return { placed: before, cells, opened };
   }
 }

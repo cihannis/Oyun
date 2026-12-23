@@ -9,8 +9,8 @@ Her bölüm, karanlık bir vitray pencerenin bir kısmını aydınlatır. Hangi 
 
 Vitrayo, 8x8 tahtada oynanan bir blok bulmacasıdır. Cam parçalarını sürükle, satır ve sütunları doldur, kırılmalarını izle.
 
-• 60 macera bölümü: buz kır, yıldız topla, hamlen bitmeden hedefe ulaş
-• 10 vitray pencere: kalpten penguene, parça parça aydınlat ve biriktir
+• 204 macera bölümü: buz kır, yıldız topla, anahtarla kilitleri aç
+• 34 vitray pencere: kalpten gökkuşağına, parça parça aydınlat ve biriktir
 • Sonsuz mod: rekorunu kır
 • Art arda temizle, komboyu büyüt
 • Zor anda geri al, parçaları yenile ya da çekici kullan
@@ -28,8 +28,8 @@ Every level lights part of a dark stained glass window. Which picture will appea
 
 Vitrayo is a block puzzle on an 8x8 board. Drag glass pieces, fill rows and columns, and watch them shatter.
 
-• 60 adventure levels: break ice, collect stars, reach the goal before you run out of moves
-• 10 stained glass windows to light up and collect, from a heart to a penguin
+• 204 adventure levels: break ice, collect stars, use keys to open locks
+• 34 stained glass windows to light up and collect, from a heart to a rainbow
 • Endless mode: beat your best score
 • Clear back to back to grow your combo
 • Undo, refresh your pieces or swing the hammer when stuck

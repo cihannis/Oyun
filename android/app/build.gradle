@@ -3,6 +3,10 @@ apply plugin: 'com.android.application'
 // Reklam kimlikleri tek yerden gelir: kök klasördeki monetization.json
 def monetization = new groovy.json.JsonSlurper().parse(file('../../monetization.json'))
 
+if (monetization.analytics && !file('google-services.json').exists()) {
+    throw new GradleException('monetization.json: analytics açık ama android/app/google-services.json yok. Dosyayı Firebase konsolundan indir ya da analytics: false yap.')
+}
+
 // Yayın imzası: android/keystore.properties (depoya girmez) ya da ortam değişkenleri
 def keystore = new Properties()
 def keystoreFile = rootProject.file('keystore.properties')
@@ -75,5 +79,5 @@ try {
         apply plugin: 'com.google.gms.google-services'
     }
 } catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+    logger.info('google-services.json yok: istatistik kapalı')
 }

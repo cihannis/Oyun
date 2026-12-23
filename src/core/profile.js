@@ -27,6 +27,20 @@ export const MISSION_TYPES = [
 export const LEVEL_REWARD = 5; // ilk geçişte, yıldız başına +2
 export const PICTURE_REWARD = 40;
 export const LEVELS_PER_PICTURE = 6;
+const REVIEW_GAP = 60 * 86_400_000;
+/** Play puan penceresi: en az iki pencere bitmiş olmalı, 60 günde bir istenir. */
+export function shouldAskReview(p, now = Date.now()) {
+  return p.levelStars.length >= LEVELS_PER_PICTURE * 2 && now - p.reviewAt >= REVIEW_GAP;
+}
+
+/** Geri çağıran bildirimler: yarın, 3 ve 7 gün sonra akşam 19:00. Oyun her açıldığında yeniden kurulur. */
+export function reminderPlan(p, now = new Date()) {
+  if (!p.reminders) return [];
+  return [[1, 'r_daily'], [3, 'r_window'], [7, 'r_miss']].map(([days, text], i) => ({
+    id: i + 1, text, at: new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 19),
+  }));
+}
+
 /** Haftalık etkinlik: iki modda da temizlenen çizgiler sayılır, pazartesi yenilenir. */
 export const WEEKLY = [
   { need: 25, reward: 15 }, { need: 75, reward: 25 }, { need: 150, reward: 40 }, { need: 250, reward: 60 }, { need: 400, reward: 100 },
@@ -37,7 +51,7 @@ export const newProfile = () => ({
   themes: ['aurora'], theme: 'aurora', removeAds: false,
   daily: { last: '', streak: 0 }, missions: { day: '', list: [] }, freeGems: { day: '', used: 0 },
   levelStars: [], fails: 0, levelRun: null, weekly: { week: '', n: 0, claimed: 0 },
-  sound: true, haptics: true, tutorial: false, run: null, ledger: [],
+  sound: true, music: true, haptics: true, tutorial: false, reminders: false, reviewAt: 0, stats: null, run: null, ledger: [],
 });
 
 export function loadProfile(raw) {

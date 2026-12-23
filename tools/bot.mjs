@@ -1,6 +1,6 @@
 // Denge ölçümü için sade bir oyuncu: hedefe bakar ama ileriyi planlamaz.
 import { SHAPES } from '../src/core/pieces.js';
-import { hasGem, iceOf } from '../src/core/board.js';
+import { hasGem, iceOf, isKey } from '../src/core/board.js';
 
 export const GOOD = 3;
 export const CASUAL = 12; // gürültü yüksek: çizgiyi sık kaçırır
@@ -12,7 +12,7 @@ export function botMove(game, rng, noise = GOOD) {
   const rows = new Array(8).fill(0);
   const cols = new Array(8).fill(0);
   board.forEach((v, i) => {
-    if ((goals.has('ice') && iceOf(v)) || (goals.has('stars') && hasGem(v))) { rows[i >> 3] = 1.2; cols[i & 7] = 1.2; }
+    if ((goals.has('ice') && iceOf(v)) || (goals.has('stars') && hasGem(v)) || (goals.has('locks') && isKey(v))) { rows[i >> 3] = 1.2; cols[i & 7] = 1.2; }
   });
   let best = null;
   for (let s = 0; s < 3; s++) {
@@ -23,7 +23,7 @@ export function botMove(game, rng, noise = GOOD) {
       if (!game.canPlace(s, r, c)) continue;
       let v = rng() * noise;
       for (const k of game.preview(s, r, c)) {
-        v += 3 + (goals.has('ice') && iceOf(board[k]) ? 5 : 0) + (goals.has('stars') && hasGem(board[k]) ? 5 : 0);
+        v += 3 + (goals.has('ice') && iceOf(board[k]) ? 5 : 0) + (goals.has('stars') && hasGem(board[k]) ? 5 : 0) + (isKey(board[k]) ? 5 : 0);
       }
       for (const [y, x] of SHAPES[tray[s].s].cells) {
         v += rows[r + y] + cols[c + x];

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SHAPES, mulberry32, randomPiece } from '../src/core/pieces.js';
-import { N, GEM, ICE, THICK, iceOf, emptyBoard, canPlace, fits, fullLines, solvable } from '../src/core/board.js';
+import { N, GEM, ICE, THICK, KEY, LOCK, WALL, iceOf, emptyBoard, canPlace, fits, fullLines, solvable } from '../src/core/board.js';
 import { Game, COMBO_GRACE } from '../src/core/game.js';
 
 const shape = (h, wd, n) => SHAPES.findIndex((s) => s.h === h && s.wd === wd && s.cells.length === n);
@@ -169,4 +169,47 @@ test('macera: geri alma hamleyi ve hedefi de geri verir', () => {
   assert.equal(g.state.goals[0].n, 1);
   g.undo();
   assert.deepEqual([g.state.goals[0].n, g.state.left], [0, 9]);
+});
+
+test('taş duvar dolu sayılır ama kırılmaz; yalnızca taşlı çizgi sayılmaz', () => {
+  const b = emptyBoard();
+  b[0] = WALL;
+  for (let i = 1; i < 7; i++) b[i] = 2;
+  const g = game(b, [P(DOT, 2), P(DOT), P(DOT)]);
+  const res = g.place(0, 0, 7);
+  assert.equal(res.lines, 1);
+  assert.equal(res.pure, 1, 'taş rengi bozmaz');
+  assert.equal(res.clean, true);
+  assert.equal(g.state.board[0], WALL);
+  assert.equal(g.hammer(0, 0), null, 'çekiç taşı kırmaz');
+  assert.equal(fullLines(new Array(64).fill(WALL)).rows.length, 0);
+});
+
+test('kilitler son anahtar kırılınca açılır ve hedefe sayılır', () => {
+  const board = emptyBoard();
+  for (let i = 0; i < 7; i++) board[i] = 1;
+  board[1] = 1 | KEY;
+  board[2] = 3 | LOCK;
+  board[60] = 4 | LOCK;
+  board[40] = 2 | KEY;
+  const g = new Game(null, mulberry32(1), { board, goals: [{ type: 'locks', need: 2 }], moves: 9, help: 1 });
+  g.state.tray = [P(DOT), P(DOT), P(DOT)];
+  let res = g.place(0, 0, 7);
+  assert.equal(g.state.board[2], 3 | LOCK, 'çizgi kırılır, kilit kalır');
+  assert.deepEqual(res.opened, []);
+  g.state.board[40] = 0;
+  for (let i = 8; i < 15; i++) g.state.board[i] = 1;
+  g.state.board[9] = 1 | KEY;
+  res = g.place(1, 1, 7);
+  assert.deepEqual(res.opened, [2, 60]);
+  assert.equal(g.state.board[60], 4);
+  assert.equal(res.status, 'win');
+});
+
+test('kilit ve taş kırılmadan canlandırma yer açar', () => {
+  const board = Array.from({ length: 64 }, (_, i) => (i % 9 === 0 ? 1 | LOCK : i % 7 === 0 ? WALL : (i >> 3) % 2 ? 2 : 1 | KEY));
+  const g = new Game(null, mulberry32(3), { board, goals: [{ type: 'locks', need: 8 }], moves: 5, help: 1 });
+  g.revive();
+  assert.ok(!g.isOver());
+  board.forEach((v, i) => v === WALL && assert.equal(g.state.board[i], WALL));
 });

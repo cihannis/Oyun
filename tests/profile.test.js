@@ -112,3 +112,23 @@ test('takılan oyuncuya yardım yalnızca sıradaki bölümde ve sınırlı', ()
   assert.equal(P.easedLevel(p, 0, level).moves, 16);
   assert.equal(P.easedLevel(p, 1, level), level);
 });
+
+test('hatırlatma yalnızca izin varsa, hep gelecekte ve akşam 19:00', () => {
+  const p = P.newProfile();
+  const now = new Date(2027, 0, 31, 22, 15);
+  assert.deepEqual(P.reminderPlan(p, now), []);
+  p.reminders = true;
+  const plan = P.reminderPlan(p, now);
+  assert.deepEqual(plan.map((r) => [r.at.getMonth(), r.at.getDate(), r.at.getHours()]), [[1, 1, 19], [1, 3, 19], [1, 7, 19]]);
+});
+
+test('puan isteme: iki pencere sonra ve 60 günde bir', () => {
+  const p = P.newProfile();
+  const now = Date.now();
+  p.levelStars = Array(6).fill(3);
+  assert.equal(P.shouldAskReview(p, now), false);
+  p.levelStars = Array(12).fill(3);
+  assert.equal(P.shouldAskReview(p, now), true);
+  p.reviewAt = now - 86_400_000;
+  assert.equal(P.shouldAskReview(p, now), false);
+});

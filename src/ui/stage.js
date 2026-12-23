@@ -1,9 +1,10 @@
 // Tahta + parça tepsisi: çizim, sürükle-bırak ve efektler. Oyun kuralı içermez.
-import { N, colorOf, hasGem, iceOf, fits } from '../core/board.js';
+import { N, colorOf, hasGem, iceOf, isKey, isLock, WALL, fits } from '../core/board.js';
 import { SHAPES } from '../core/pieces.js';
 
 const TRAY = 0.52; // tepsideki parça ölçeği
 const LIFT = 1.3; // parça parmağın kaç hücre üstünde dursun
+const HAND = new Path2D('M4 2c2.600 0 4.200 1.800 4.200 4.200V18l1.300-.2c.6-2.200 4.600-2.300 5.600.1 1.200-1.700 4.800-1.400 5.600 1 1.600-1.100 4.800-.3 4.800 2.700v7c0 7.400-4.300 12.400-11.500 12.400-5.300 0-8.300-2.200-11-6.400L-3.400 25.400c-2-3.200 1.500-6 4.100-3.700L-.2 24V6.200C-.2 3.800 1.400 2 4 2z');
 const ease = (t) => 1 - (1 - t) ** 3;
 
 function shade(hex, k) {
@@ -29,6 +30,7 @@ export class Stage {
     this.fx = [];
     this.locked = false;
     this.aiming = false;
+    this.guide = null; // eğitim: { slot, r, c }
     this.dealtAt = -1e9;
     this.shake = 0;
     this.heat = 0;
@@ -122,6 +124,76 @@ export class Stage {
       g.fillStyle = grad;
       g.fillRect(0, 0, 64, 64);
     }));
+    // Kurşun taş: mat, perçinli
+    this.wall = make(px, (g) => {
+      const base = this.p.edge;
+      rounded(g, m, m, s, s, s * 0.1);
+      g.fillStyle = shade(base, -0.35);
+      g.fill();
+      rounded(g, m + s * 0.09, m + s * 0.09, s * 0.82, s * 0.82, s * 0.07);
+      const top = g.createLinearGradient(0, 0, px, px);
+      top.addColorStop(0, shade(base, 0.24));
+      top.addColorStop(1, shade(base, -0.16));
+      g.fillStyle = top;
+      g.fill();
+      for (const [x, y] of [[0.24, 0.24], [0.76, 0.24], [0.24, 0.76], [0.76, 0.76]]) {
+        g.fillStyle = shade(base, -0.45);
+        g.beginPath();
+        g.arc(px * x, px * y, px * 0.06, 0, 7);
+        g.fill();
+      }
+    });
+    // Zincir ve asma kilit
+    this.chain = make(px, (g) => {
+      rounded(g, m, m, s, s, s * 0.15);
+      g.fillStyle = 'rgba(18,16,30,.5)';
+      g.fill();
+      g.lineCap = 'round';
+      for (const [w, color] of [[0.13, '#20222e'], [0.075, '#aeb6c8']]) {
+        g.strokeStyle = color;
+        g.lineWidth = px * w;
+        g.beginPath();
+        g.moveTo(px * 0.12, px * 0.12);
+        g.lineTo(px * 0.88, px * 0.88);
+        g.moveTo(px * 0.88, px * 0.12);
+        g.lineTo(px * 0.12, px * 0.88);
+        g.stroke();
+      }
+      g.strokeStyle = '#f2f4fa';
+      g.lineWidth = px * 0.07;
+      g.beginPath();
+      g.arc(px * 0.5, px * 0.42, px * 0.13, Math.PI, 0);
+      g.stroke();
+      rounded(g, px * 0.29, px * 0.42, px * 0.42, px * 0.33, px * 0.06);
+      g.fillStyle = '#f4b52a';
+      g.fill();
+      g.lineWidth = px * 0.03;
+      g.strokeStyle = '#6e4700';
+      g.stroke();
+      g.fillStyle = '#6e4700';
+      g.beginPath();
+      g.arc(px * 0.5, px * 0.56, px * 0.05, 0, 7);
+      g.fill();
+      g.fillRect(px * 0.48, px * 0.56, px * 0.04, px * 0.12);
+    });
+    this.keyMark = make(px, (g) => {
+      g.translate(px / 2, px / 2);
+      g.rotate(-Math.PI / 4);
+      g.lineCap = 'round';
+      for (const [w, color] of [[0.19, 'rgba(50,28,0,.85)'], [0.1, '#ffd94a']]) {
+        g.strokeStyle = color;
+        g.lineWidth = px * w;
+        g.beginPath();
+        g.arc(-px * 0.17, 0, px * 0.12, 0, 7);
+        g.moveTo(-px * 0.05, 0);
+        g.lineTo(px * 0.3, 0);
+        g.moveTo(px * 0.28, 0);
+        g.lineTo(px * 0.28, px * 0.12);
+        g.moveTo(px * 0.14, 0);
+        g.lineTo(px * 0.14, px * 0.09);
+        g.stroke();
+      }
+    });
     this.ices = [1, 2].map((level) => make(px, (g) => {
       rounded(g, m, m, s, s, s * 0.15);
       g.save();
@@ -161,7 +233,14 @@ export class Stage {
   block(v, x, y, size, alpha = 1) {
     const { g } = this;
     g.globalAlpha = alpha;
+    if (v & WALL) {
+      g.drawImage(this.wall, x, y, size, size);
+      g.globalAlpha = 1;
+      return;
+    }
     g.drawImage(this.sprites[colorOf(v) - 1], x, y, size, size);
+    if (isKey(v)) g.drawImage(this.keyMark, x, y, size, size);
+    if (isLock(v)) g.drawImage(this.chain, x, y, size, size);
     if (hasGem(v)) this.token(x + size / 2, y + size / 2, size * 0.29);
     if (iceOf(v)) g.drawImage(this.ices[iceOf(v) - 1], x, y, size, size);
     g.globalAlpha = 1;
@@ -219,7 +298,7 @@ export class Stage {
     }
     if (Math.abs(y - this.trayY) > this.cs * 1.7) return;
     const slot = Math.floor((x - this.x0) / (this.size / 3));
-    if (!this.state.tray[slot]) return;
+    if (!this.state.tray[slot] || (this.guide && this.guide.slot !== slot)) return;
     this.canvas.setPointerCapture(e.pointerId);
     this.back = null;
     this.drag = { slot, id: e.pointerId, x, y, sx: x, sy: y, moved: false, t: performance.now(), target: null, cells: [] };
@@ -284,9 +363,10 @@ export class Stage {
 
   // --- efektler ---
   /** Temizlenen hücreler: ışın, cam kırıkları, halka. power komboyla büyür. */
-  clearFx({ placed, cells, rows = [], cols = [] }, origin, power = 1) {
+  clearFx({ placed, cells, rows = [], cols = [], opened = [] }, origin, power = 1) {
     const now = performance.now();
     const calm = this.reduced;
+    for (const i of opened) this.fx.push({ kind: 'ring', x: (i % N + 0.5) * this.cs, y: (Math.floor(i / N) + 0.5) * this.cs, t: now + 260, d: 620, s: this.cs * 1.3 });
     for (const r of rows) this.fx.push({ kind: 'beam', r, t: now, d: 420, o: origin.c });
     for (const c of cols) this.fx.push({ kind: 'beam', c, t: now, d: 420, o: origin.r });
     if (!calm) this.fx.push({ kind: 'ring', x: (origin.c + 0.5) * this.cs, y: (origin.r + 0.5) * this.cs, t: now, d: 520, s: this.cs * (2.5 + power) });
@@ -391,7 +471,7 @@ export class Stage {
       g.globalCompositeOperation = 'lighter';
       g.globalAlpha = 0.3;
       state.board.forEach((v, i) => {
-        if (v) g.drawImage(this.glows[colorOf(v) - 1], (i % N - 0.6) * cs, (Math.floor(i / N) - 0.6) * cs, cs * 2.2, cs * 2.2);
+        if (colorOf(v)) g.drawImage(this.glows[colorOf(v) - 1], (i % N - 0.6) * cs, (Math.floor(i / N) - 0.6) * cs, cs * 2.2, cs * 2.2);
       });
       g.globalCompositeOperation = 'source-over';
       g.globalAlpha = 1;
@@ -411,13 +491,18 @@ export class Stage {
       const x = (i % N + 0.5) * cs - s / 2;
       const y = (Math.floor(i / N) + 0.5) * cs - s / 2;
       this.block(v, x, y, s);
-      if (this.dimAt) {
+      if (this.dimAt && v !== WALL) {
         const k = Math.min(1, Math.max(0, (now - this.dimAt - Math.floor(i / N) * 70) / 260));
         g.fillStyle = `rgba(14,16,26,${0.68 * k})`;
         rounded(g, x + 1, y + 1, s - 2, s - 2, cs * 0.12);
         g.fill();
         if (k < 1) busy = true;
       }
+    }
+
+    if (this.guide && !this.drag && state.tray[this.guide.slot]) {
+      this.drawTarget(now);
+      busy = true;
     }
 
     if (this.drag?.target) {
@@ -460,6 +545,7 @@ export class Stage {
       this.piece(p, at.x, at.y, s, fits(state.board, p) ? 1 : 0.3);
     });
 
+    if (this.guide && !this.drag && state.tray[this.guide.slot]) this.drawHand(now);
     if (this.drag) {
       const p = state.tray[this.drag.slot];
       const k = ease(Math.min(1, (now - this.drag.t) / 90));
@@ -469,6 +555,49 @@ export class Stage {
       if (k < 1) busy = true;
     }
     return busy;
+  }
+
+  /** Eğitim: parçanın gideceği yer nabız gibi parlar. */
+  drawTarget(now) {
+    const { g, cs, guide } = this;
+    const pulse = this.reduced ? 0.6 : 0.5 + Math.sin(now / 260) * 0.28;
+    for (const [y, x] of SHAPES[this.state.tray[guide.slot].s].cells) {
+      rounded(g, (guide.c + x) * cs + 2, (guide.r + y) * cs + 2, cs - 4, cs - 4, cs * 0.12);
+      g.fillStyle = `rgba(255,255,255,${pulse * 0.34})`;
+      g.fill();
+      g.strokeStyle = `rgba(255,236,170,${pulse + 0.2})`;
+      g.lineWidth = 3;
+      g.stroke();
+    }
+  }
+
+  /** Eğitim: el, parçayı tepsiden hedefe taşır gibi yapar. */
+  drawHand(now) {
+    const { g, cs, guide } = this;
+    const p = this.state.tray[guide.slot];
+    const s = SHAPES[p.s];
+    const k = this.reduced ? 0 : (now % 2100) / 2100;
+    const go = Math.min(1, Math.max(0, (k - 0.18) / 0.5));
+    const e = go * go * (3 - 2 * go);
+    const from = { x: this.x0 + this.size * (guide.slot + 0.5) / 3, y: this.trayY };
+    const to = { x: this.x0 + (guide.c + s.wd / 2) * cs, y: this.y0 + (guide.r + s.h / 2) * cs };
+    const x = from.x + (to.x - from.x) * e;
+    const y = from.y + (to.y - from.y) * e;
+    const fade = k > 0.86 ? (1 - k) / 0.14 : Math.min(1, k * 9);
+    const z = cs * (TRAY + (1 - TRAY) * e);
+    if (e > 0) this.piece(p, x - s.wd * z / 2, y - s.h * z / 2, z, 0.75 * fade);
+    const u = cs * 0.034 * (k < 0.18 || k > 0.7 ? 1.08 : 1);
+    g.save();
+    g.globalAlpha = this.reduced ? 1 : fade;
+    g.translate(x - 3 * u, y - 2 * u);
+    g.scale(u, u);
+    g.fillStyle = '#fff';
+    g.strokeStyle = '#1b1a2a';
+    g.lineWidth = 2.4;
+    g.lineJoin = 'round';
+    g.fill(HAND);
+    g.stroke(HAND);
+    g.restore();
   }
 
   drawFx(f, k, begun) {

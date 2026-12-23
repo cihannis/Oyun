@@ -2,7 +2,7 @@
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 
-export const prefs = { sound: true, haptics: true };
+export const prefs = { sound: true, music: true, haptics: true };
 let ctx = null;
 let out = null; // hafif yankılı ana çıkış
 
@@ -73,11 +73,86 @@ const SOUNDS = {
   reward: () => [0, 2, 4, 5, 7].forEach((n, i) => tone(note(n), { at: i * 0.07, dur: 0.3, vol: 0.12 })),
   crack: () => glass(0.12),
   star: (i = 0) => { tone(note(4 + i * 2), { dur: 0.35, vol: 0.16 }); glass(0.05); },
+  unlock: () => { tone(900, { to: 1500, dur: 0.12, type: 'triangle', vol: 0.16, at: 0.2 }); tone(note(7), { at: 0.32, dur: 0.4, vol: 0.14 }); },
   over: () => [4, 2, 0].forEach((n, i) => tone(note(n) / 2, { at: i * 0.16, dur: 0.4, type: 'triangle', vol: 0.2 })),
 };
 
+// ---------- müzik: müzik kutusu gibi, dosyasız ve hep biraz farklı ----------
+const CHORDS = [[0, 4, 7, 11], [9, 12, 16, 19], [5, 9, 12, 16], [7, 11, 14, 17]]; // Do, La minör, Fa, Sol
+export const BAR = 3.6; // bir akorun süresi (sn)
+/** Bir ölçüyü t anına yazar. rnd sabit verilirse aynı sonuç çıkar. */
+export function writeBar(c, dest, bar, t, rnd = Math.random) {
+  const chord = CHORDS[bar % 4];
+  const voice = (semi, at, dur, vol, type = 'sine') => {
+    const osc = c.createOscillator();
+    const gain = c.createGain();
+    osc.type = type;
+    osc.frequency.value = 261.63 * 2 ** (semi / 12);
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(vol, at + Math.min(0.9, dur * 0.3) * (dur > 2 ? 1 : 0.03));
+    gain.gain.linearRampToValueAtTime(0, at + dur);
+    osc.connect(gain).connect(dest);
+    osc.start(at);
+    osc.stop(at + dur + 0.05);
+  };
+  chord.forEach((n) => voice(n - 12, t, BAR * 1.25, 0.022, 'triangle'));
+  voice(chord[0] - 24, t, BAR * 1.1, 0.05);
+  for (let i = 0; i < 8; i++) {
+    if (i && rnd() < 0.42) continue;
+    const n = chord[Math.floor(rnd() * 4)] + (rnd() < 0.5 ? 12 : 24);
+    voice(n, t + i * BAR / 8, 1.3, 0.034);
+    voice(n + 12, t + i * BAR / 8, 0.5, 0.008);
+  }
+}
+
+let music = null; // { gain, bar, next, timer }
+let quiet = false; // reklam ya da arka plan
+function syncMusic() {
+  if (!ctx) return;
+  if (prefs.music && !quiet && !music) {
+    const gain = ctx.createGain();
+    gain.connect(out);
+    music = { gain, bar: 0, next: ctx.currentTime + 0.1 };
+    const pump = () => {
+      while (music.next < ctx.currentTime + 1.5) {
+        writeBar(ctx, music.gain, music.bar++, Math.max(music.next, ctx.currentTime));
+        music.next = Math.max(music.next, ctx.currentTime) + BAR;
+      }
+    };
+    pump();
+    music.timer = setInterval(pump, 700);
+  } else if (music && (!prefs.music || quiet)) {
+    const old = music;
+    music = null;
+    clearInterval(old.timer);
+    old.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
+    setTimeout(() => old.gain.disconnect(), 700);
+  }
+}
+/** İlk dokunuşta ve ayar değişince çağrılır (tarayıcı kuralı: ses dokunuşla başlar). */
+export function startAudio() {
+  if (!prefs.music && !prefs.sound) return syncMusic();
+  try {
+    if (!ctx) setup();
+    if (!quiet && ctx.state !== 'running') ctx.resume();
+    syncMusic();
+  } catch { /* ses yoksa oyun sürer */ }
+}
+/** Reklam açıkken ya da oyun arka plandayken bütün sesler susar. */
+export function hush(on) {
+  quiet = on;
+  if (!ctx) return;
+  if (on) {
+    syncMusic();
+    setTimeout(() => quiet && ctx.suspend(), 400);
+  } else {
+    ctx.resume();
+    syncMusic();
+  }
+}
+
 export function sound(name, ...args) {
-  if (!prefs.sound) return;
+  if (!prefs.sound || quiet) return;
   try {
     if (!ctx) setup();
     if (ctx.state !== 'running') ctx.resume();

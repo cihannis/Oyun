@@ -1,5 +1,5 @@
 # Vitrayo
-Vitray temalı 8x8 blok bulmacası: 60 macera bölümü, sonsuz mod, 10 pencere. Android (Capacitor), AdMob ve Google Play Billing.
+Vitray temalı 8x8 blok bulmacası: 204 macera bölümü, sonsuz mod, 34 pencere. Android (Capacitor), AdMob ve Google Play Billing.
 
 - `npm install`, `npm run dev`: tarayıcıda çalıştır
 - `npm test`, `npm run test:e2e`: testler (e2e için Playwright gerekir)

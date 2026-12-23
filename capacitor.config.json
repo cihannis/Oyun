@@ -6,6 +6,7 @@
   "android": { "zoomEnabled": false },
   "plugins": {
     "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#0f2a47", "androidScaleType": "CENTER_CROP" },
+    "LocalNotifications": { "smallIcon": "ic_stat_vitrayo", "iconColor": "#FFB71F" },
     "SystemBars": { "style": "DARK" }
   }
 }

@@ -1,13 +1,19 @@
 import { SHAPES } from './pieces.js';
 
 export const N = 8;
-// Hücre değeri = renk (1..5) + işaret (8) + buz (16 ince, 32 kalın)
+// Hücre değeri = renk (1..5) + işaret (8) + buz (16 ince, 32 kalın) + anahtar (64) + kilit (128); 256 = taş duvar
 export const GEM = 8; // sonsuz modda elmas, macerada yıldız
 export const ICE = 16;
 export const THICK = 32;
+export const KEY = 64;
+export const LOCK = 128; // çizgide dolu sayılır ama bütün anahtarlar kırılana dek kırılmaz
+export const WALL = 256; // tahtanın şekli: dolu sayılır, hiç kırılmaz
 export const emptyBoard = () => new Array(N * N).fill(0);
 export const colorOf = (v) => v & 7;
 export const hasGem = (v) => (v & GEM) !== 0;
+export const isKey = (v) => (v & KEY) !== 0;
+export const isLock = (v) => (v & LOCK) !== 0;
+export const solid = (v) => (v & (LOCK | WALL)) !== 0;
 export const iceOf = (v) => (v & THICK ? 2 : v & ICE ? 1 : 0);
 
 export function canPlace(board, piece, r, c) {
@@ -29,18 +35,24 @@ export function fullLines(board) {
   for (let i = 0; i < N; i++) {
     let row = true;
     let col = true;
+    let rowGlass = false; // yalnızca taş ve kilitten oluşan çizgi sayılmaz
+    let colGlass = false;
     for (let j = 0; j < N; j++) {
-      row &&= board[i * N + j] > 0;
-      col &&= board[j * N + i] > 0;
+      const a = board[i * N + j];
+      const b = board[j * N + i];
+      row &&= a > 0;
+      col &&= b > 0;
+      rowGlass ||= a > 0 && !solid(a);
+      colGlass ||= b > 0 && !solid(b);
     }
-    if (row) rows.push(i);
-    if (col) cols.push(i);
+    if (row && rowGlass) rows.push(i);
+    if (col && colGlass) cols.push(i);
   }
   for (let j = 0; j < N; j++) {
     rows.forEach((r) => cells.add(r * N + j));
     cols.forEach((c) => cells.add(j * N + c));
   }
-  return { rows, cols, cells: [...cells] };
+  return { rows, cols, cells: [...cells].filter((i) => !solid(board[i])) };
 }
 
 /** Yerleştirir ama satır temizlemez; yeni tahta döner. */
@@ -52,10 +64,17 @@ export function stamp(board, piece, r, c) {
   return next;
 }
 
-/** Hücreleri kırar. Kalın buz önce inceye döner ve yerinde kalır; diğerleri boşalır. */
+/** Hücreleri kırar. Kalın buz önce inceye döner ve yerinde kalır; taş ve kilit etkilenmez; diğerleri boşalır. */
 export function clearCells(board, cells) {
   const next = board.slice();
-  for (const i of cells) next[i] = iceOf(next[i]) === 2 ? (next[i] & ~THICK) | ICE : 0;
+  let key = false;
+  for (const i of cells) {
+    if (solid(next[i])) continue;
+    key ||= isKey(next[i]);
+    next[i] = iceOf(next[i]) === 2 ? (next[i] & ~THICK) | ICE : 0;
+  }
+  // Son anahtar kırılınca bütün kilitler sıradan cama döner.
+  if (key && !next.some(isKey)) return next.map((v) => (isLock(v) ? v & ~LOCK : v));
   return next;
 }
 

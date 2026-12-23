@@ -52,12 +52,12 @@ const shot = async (lang, name, extra, act) => {
 };
 const wait = (ms) => (page) => page.waitForTimeout(ms);
 const open = (go) => async (page) => { await page.click(`.nav [data-go=${go}]`); await page.waitForTimeout(400); };
-/** Bölümü hazır bir tahtayla açar; '.' boş, 1-5 renk, a-e yıldızlı, i ince buz, k kalın buz. */
+/** Bölümü hazır bir tahtayla açar; '.' boş, 1-5 renk, a-e yıldızlı, i ince buz, k kalın buz, A anahtar, L kilit, W taş. */
 const staged = (rows, combo, drop) => async (page) => {
   await page.click('[data-go=level]');
   const p = await page.evaluate(([board, combo]) => {
     const { game, stage } = window.__game;
-    const val = (ch, i) => (ch === '.' ? 0 : ch === 'i' ? 16 + 1 + (i % 5) : ch === 'k' ? 32 + 4 : ch >= 'a' ? 8 + ch.charCodeAt(0) - 96 : Number(ch));
+    const val = (ch, i) => (ch === '.' ? 0 : ch === 'i' ? 16 + 1 + (i % 5) : ch === 'k' ? 32 + 4 : ch === 'W' ? 256 : ch === 'A' ? 64 + 2 : ch === 'L' ? 128 + 1 + (i % 5) : ch >= 'a' ? 8 + ch.charCodeAt(0) - 96 : Number(ch));
     game.state.board = [...board].map(val);
     game.state.combo = combo;
     game.state.tray = [{ s: 9, c: 3, g: -1 }, { s: 0, c: 2, g: -1 }, { s: 25, c: 5, g: -1 }];
@@ -78,8 +78,8 @@ const mixed = ['11..2233', '1b3.223.', '..3.5e5.', '44i..i..', '44i..i11', '.333
 await Promise.all(['tr-TR', 'en-US'].flatMap((l) => [
   shot(l, '1-window', { levelStars: LEVELS_DONE(17) }, wait(300)),
   shot(l, '2-combo', { levelStars: LEVELS_DONE(28) }, staged(mixed, 5, true)),
-  shot(l, '3-ice', { levelStars: LEVELS_DONE(34), theme: 'ocean' }, staged(['3.k..k.4', '.i....i.', 'k..bb..k', '..5445..', '..5445..', 'k..bb..k', '.i....i.', '1.k..k.2'], 0, false)),
-  shot(l, '4-windows', { levelStars: LEVELS_DONE(57) }, open('collection')),
+  shot(l, '3-locks', { levelStars: LEVELS_DONE(29), theme: 'ocean' }, staged(['W.i..i.W', '.L....L.', 'i..bb..i', '1A3..152', '231..3A1', 'i..bb..i', '.L....L.', 'W.i..i.W'], 0, false)),
+  shot(l, '4-windows', { levelStars: LEVELS_DONE(112) }, open('collection')),
   shot(l, '5-endless', { levelStars: LEVELS_DONE(9), theme: 'candy', run: { board: [...mixed.join('')].map((c) => (c === '.' ? 0 : c === 'i' ? 5 : c >= 'a' ? c.charCodeAt(0) - 88 : Number(c))), tray: [{ s: 2, c: 3, g: -1 }, { s: 0, c: 2, g: 0 }, { s: 25, c: 5, g: -1 }], score: 8460, gems: 12, lines: 41, combo: 4, idle: 0, best: 7, moves: 96, revives: 0 } },
     async (page) => { await page.click('[data-go=endless]'); await page.waitForTimeout(500); }),
   shot(l, '6-daily', { levelStars: LEVELS_DONE(40), theme: 'gold' }, open('daily')),

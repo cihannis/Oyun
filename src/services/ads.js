@@ -9,6 +9,9 @@ const ids = config.admob;
 const native = Capacitor.isNativePlatform();
 let ready = false;
 let starting = null;
+let consentStatus = null;
+/** Bölge onay istemiyorsa true; bilinmiyorsa false. */
+export const consentFree = () => consentStatus === AdmobConsentStatus.NOT_REQUIRED;
 const loaded = { interstitial: false, rewarded: false };
 let bannerMade = false;
 let bannerWanted = false;
@@ -27,6 +30,7 @@ async function start() {
   if (consent.isConsentFormAvailable && consent.status === AdmobConsentStatus.REQUIRED) {
     consent = await AdMob.showConsentForm();
   }
+  consentStatus = consent.status;
   if (!consent.canRequestAds) return;
   await AdMob.initialize({ maxAdContentRating: MaxAdContentRating.General });
   await AdMob.addListener(BannerAdPluginEvents.SizeChanged, ({ height }) => {

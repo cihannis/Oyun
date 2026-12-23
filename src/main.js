@@ -8,12 +8,15 @@ import { App } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
 import config from '../monetization.json';
 import { Game } from './core/game.js';
+import { WALL } from './core/board.js';
 import { LEVELS } from './core/levels.js';
 import * as P from './core/profile.js';
 import * as store from './services/storage.js';
 import * as ads from './services/ads.js';
 import * as iap from './services/iap.js';
-import { prefs, sound, buzz } from './services/feedback.js';
+import * as stats from './services/analytics.js';
+import * as engage from './services/engage.js';
+import { prefs, sound, buzz, hush, startAudio } from './services/feedback.js';
 import { Stage } from './ui/stage.js';
 import { PALETTES, applyTheme } from './ui/themes.js';
 import { PICTURES, paintPicture, lit } from './ui/pictures.js';
@@ -77,15 +80,17 @@ const scrollKeep = (fn) => {
   $('.modal').scrollTop = top;
 };
 
-async function watchAd() {
+async function watchAd(place) {
   if (busy) return false;
   busy = true;
+  hush(true);
   try {
     const ok = await ads.showRewarded();
+    stats.log(ok ? 'ad_reward' : 'ad_reward_missing', { place });
     if (ok) profile.lastAdAt = Date.now(); // ödüllü reklamdan hemen sonra ara reklam çıkmasın
     else toast(t('adFail'));
     return ok;
-  } finally { busy = false; }
+  } finally { busy = false; hush(false); }
 }
 
 // ---------- ana ekran ----------
@@ -104,7 +109,7 @@ function showHome() {
   $('#app').innerHTML = `<main class="screen home">
     <div class="bar"><button class="round" data-go="settings" aria-label="${t('settings')}">${icon.gear}</button>
       <button class="wallet" data-go="shop" aria-label="${t('shop')}">${icon.gem}<span data-gems></span></button></div>
-    <h1>Vitrayo</h1><p class="tag">${finished ? t('allDone') : t('tagline')}</p>
+    <h1>Vitrayo</h1><p class="tag">${finished ? t('allDone', LEVELS.length) : t('tagline')}</p>
     <button class="window" data-go="collection" aria-label="${t('collection')}"><canvas></canvas></button>
     <div class="parts">${Array.from({ length: P.LEVELS_PER_PICTURE }, (_, i) => `<i class="${i < litParts(pic) ? 'on' : ''}"></i>`).join('')}</div>
     <button class="btn main big" data-go="${finished ? 'collection' : 'level'}">${finished ? t('allDoneBtn') : t('level', next + 1)}</button>
@@ -131,13 +136,27 @@ function syncGems() {
 }
 
 // ---------- oyun ----------
-/** index -1: sonsuz mod, 0..59: macera bölümü */
+/** İlk bölümün eğitimi: önce bir satır, sonra bir sütun el işaretiyle doldurulur. */
+const GUIDE = [{ slot: 0, r: 5, c: 5 }, { slot: 1, r: 5, c: 2 }];
+function setupGuide(state) {
+  state.board = state.board.map(() => 0);
+  [2, 4, 1, 3, 5].forEach((v, i) => { state.board[40 + i] = v; });
+  [3, 1, 5, 2, 4].forEach((v, i) => { state.board[i * 8 + 2] = v; });
+  state.tray = [{ s: 3, c: 4, g: -1 }, { s: 4, c: 2, g: -1 }, { s: 9, c: 3, g: -1 }];
+  state.guided = true;
+}
+const guideNow = () => (level === 0 && game.state.guided ? GUIDE[game.state.moves] ?? null : null);
+
+/** index -1: sonsuz mod, 0..203: macera bölümü */
 function startGame(index, resume) {
   closeModal();
   screen = 'game';
   level = index;
   const saved = index < 0 ? profile.run : profile.levelRun?.index === index ? profile.levelRun.state : null;
   game = new Game(resume ? saved : null, Math.random, index < 0 ? null : P.easedLevel(profile, index, LEVELS[index]));
+  const first = index === 0 && P.nextLevel(profile) === 0 && !profile.fails;
+  if (first && !profile.tutorial && !game.state.moves) setupGuide(game.state);
+  if (!game.state.moves) stats.log('level_start', { level: index + 1, fails: profile.fails });
   const extra = index < 0 || game.state.moves ? 0 : game.state.moveLimit - LEVELS[index].moves;
   const tool = (id) => `<button class="tool" data-tool="${id}">${icon[id]}${t(id)}<span>${icon.gem}${P.PRICES[id]}</span></button>`;
   const head = index < 0
@@ -153,7 +172,10 @@ function startGame(index, resume) {
     <div class="tools">${['undo', 'refresh', 'hammer'].map(tool).join('')}</div></main>`;
   stage = new Stage($('canvas'), {
     onPick: () => { sound('pick'); buzz(); },
-    canPlace: (...a) => game.canPlace(...a),
+    canPlace: (s, r, c) => {
+      const g = guideNow();
+      return g ? g.slot === s && g.r === r && g.c === c : game.canPlace(s, r, c);
+    },
     preview: (...a) => game.preview(...a),
     onDrop: drop,
     onTap: hammerAt,
@@ -164,15 +186,19 @@ function startGame(index, resume) {
   saveRun();
   if (!profile.removeAds) ads.showBanner();
   if (extra > 0) toast(t('eased', extra));
-  if (!profile.tutorial) showHow();
+  if (!profile.tutorial && !guideNow()) showHow();
   else settle();
 }
-const GOAL_ICON = { lines: 'lines', stars: 'star', ice: 'ice', score: 'score' };
+const GOAL_ICON = { locks: 'locks', lines: 'lines', stars: 'star', ice: 'ice', score: 'score' };
 
 function hint() {
   const g = game.state.goals?.find((x) => x.n < x.need);
-  if (!g || level >= 24) return '';
-  return t(g.type === 'ice' && game.state.board.some((v) => v & 32) ? 'h_thick' : `h_${g.type}`);
+  const has = (bit) => game.state.board.some((v) => v & bit);
+  if (guideNow()) return t(`guide${game.state.moves + 1}`);
+  if (!g || level >= 48) return '';
+  if (level >= 12 && level < 18 && has(WALL)) return t('h_wall');
+  if (level >= 24 && g.type !== 'locks' && !has(32)) return '';
+  return t(g.type === 'ice' && has(32) ? 'h_thick' : `h_${g.type}`);
 }
 
 function syncGame() {
@@ -199,9 +225,11 @@ function syncGame() {
     });
   }
   const combo = $('[data-combo]');
-  combo.textContent = stage.aiming ? t('hammerHint') : s.combo > 1 ? `${t('combo')} x${s.combo}` : hint();
-  combo.classList.toggle('hot', !stage.aiming && s.combo > 1);
-  $('[data-tool=undo]').disabled = !game.prev;
+  stage.guide = guideNow();
+  combo.textContent = stage.aiming ? t('hammerHint') : stage.guide ? hint() : s.combo > 1 ? `${t('combo')} x${s.combo}` : hint();
+  combo.classList.toggle('hot', !stage.aiming && (s.combo > 1 || !!stage.guide));
+  $('[data-tool=refresh]').disabled = $('[data-tool=hammer]').disabled = !!stage.guide;
+  $('[data-tool=undo]').disabled = !game.prev || !!s.guided;
   $('[data-tool=hammer]').classList.toggle('on', stage.aiming);
   syncGems();
 }
@@ -256,7 +284,17 @@ function drop(slot, r, c) {
       track('gems', res.gems);
     }
   }
+  if (res.opened.length) {
+    sound('unlock');
+    buzz('Heavy');
+  }
   if (level < 0) track('score', game.state.score);
+  if (game.state.guided && game.state.moves >= GUIDE.length) {
+    game.state.guided = false;
+    profile.tutorial = true;
+    stats.log('tutorial_complete');
+    toast(t('guide3'));
+  }
   syncGame();
   saveRun();
   settle();
@@ -291,6 +329,7 @@ function useTool(id) {
     P.spend(profile, P.PRICES.refresh);
     game.refresh();
   }
+  if (id !== 'hammer') stats.log('tool', { id, level: level + 1 });
   sound('tap');
   stage.setState(game.state, id !== 'hammer');
   syncGame();
@@ -305,6 +344,8 @@ function hammerAt(r, c) {
   stage.setState(game.state);
   stage.clearFx(res, { r, c }, 3);
   sound('boom');
+  if (res.opened.length) sound('unlock');
+  stats.log('tool', { id: 'hammer', level: level + 1 });
   buzz('Heavy');
   syncGame();
   saveRun();
@@ -344,13 +385,15 @@ async function leave(next) {
   if (busy) return;
   if (P.shouldShowInterstitial(profile)) {
     busy = true;
+    hush(true);
     try {
       if (await ads.showInterstitial()) {
         profile.lastAdAt = Date.now();
         profile.gamesAtLastAd = profile.games;
         save();
+        stats.log('ad_interstitial', {});
       }
-    } finally { busy = false; }
+    } finally { busy = false; hush(false); }
   }
   closeModal();
   next();
@@ -372,12 +415,14 @@ function winLevel() {
   profile.levelRun = null;
   countGame();
   save();
+  stats.log('level_end', { level: index + 1, success: 1, stars, left: game.state.left, continues: game.state.revives });
+  if (reward.picture >= 0) stats.log('picture_done', { id: PICTURES[pic].id });
   const board = game.state.board;
   const current = game;
   setTimeout(() => {
     if (game !== current) return;
-    const cells = board.map((v, i) => i).filter((i) => board[i]);
-    stage.setState({ ...game.state, board: board.map(() => 0), tray: [null, null, null] });
+    const cells = board.map((v, i) => i).filter((i) => board[i] && board[i] !== WALL);
+    stage.setState({ ...game.state, board: board.map((v) => (v === WALL ? v : 0)), tray: [null, null, null] });
     stage.clearFx({ placed: board, cells }, { r: 4, c: 4 }, 4);
     sound('reward');
   }, 550);
@@ -387,6 +432,17 @@ function winLevel() {
 function showWin(index, stars, pic, before, { gems, picture }) {
   let doubled = false;
   const last = index + 1 >= LEVELS.length;
+  // Pencere yeni tamamlandıysa ara reklam yerine Play puan penceresi istenir.
+  const done = async (next) => {
+    if (picture < 0 || busy || !P.shouldAskReview(profile)) return leave(next);
+    busy = true;
+    profile.reviewAt = Date.now();
+    save();
+    stats.log('review_asked');
+    try { await engage.askReview(); } finally { busy = false; }
+    closeModal();
+    next();
+  };
   const render = (animate) => {
     openModal('win', `<div class="stars">${[0, 1, 2].map((i) => `<span class="${i < stars ? 'on' : ''}" style="animation-delay:${i * 0.18}s">${icon.star}</span>`).join('')}</div>
       <canvas class="reveal"></canvas>
@@ -397,10 +453,10 @@ function showWin(index, stars, pic, before, { gems, picture }) {
       <button class="btn plain" data-a="home">${t('home')}</button>`, {
       title: picture >= 0 ? t('pictureDone') : t('winTitle', index + 1), onBack: null,
       actions: {
-        next: () => leave(() => { if (last) { showHome(); showCollection(); } else startGame(index + 1, true); }),
-        home: () => leave(showHome),
+        next: () => done(() => { if (last) { showHome(); showCollection(); } else startGame(index + 1, true); }),
+        home: () => done(showHome),
         double: async () => {
-          if (doubled || !(await watchAd())) return;
+          if (doubled || !(await watchAd('level_double'))) return;
           doubled = true;
           profile.gems += gems;
           sound('reward');
@@ -433,6 +489,7 @@ function showLevelFail(status) {
   // Aynı bölümde ikinci kez takılana, fiyatı gelmişse reklamsız paketi öner.
   const offer = profile.fails >= 1 && !profile.removeAds && iap.price('starter_pack');
   const giveUp = (next) => {
+    stats.log('level_end', { level: index + 1, success: 0, reason: status, continues: game.state.revives });
     profile.fails++;
     profile.levelRun = null;
     countGame();
@@ -448,7 +505,7 @@ function showLevelFail(status) {
     <button class="btn plain" data-a="home">${t('home')}</button>`, {
     title: t(status === 'moves' ? 'outOfMoves' : 'noMoves'), onBack: null,
     actions: {
-      ad: async () => { if (await watchAd()) resumeWith(() => game.extend()); },
+      ad: async () => { if (await watchAd('level_continue')) resumeWith(() => game.extend()); },
       gems: () => (P.spend(profile, P.PRICES.revive) ? resumeWith(() => game.extend()) : needGems(() => showLevelFail(status))),
       buy: async () => { if (await iap.buy('starter_pack').catch(() => 'unavailable') === 'unavailable') toast(t('unavailable')); },
       retry: () => giveUp(() => startGame(index, false)),
@@ -471,7 +528,7 @@ function showRevive() {
     <button class="btn plain" data-a="end">${t('giveUp')}</button>`, {
     title: t('noMoves'), onBack: null,
     actions: {
-      ad: async () => { if (await watchAd()) revive(); },
+      ad: async () => { if (await watchAd('endless_continue')) revive(); },
       gems: () => (P.spend(profile, P.PRICES.revive) ? revive() : needGems(showRevive)),
       end: finish,
     },
@@ -530,15 +587,21 @@ function showDaily() {
     return `<div class="${got ? 'got' : i === st.index ? 'now' : ''}">${t('day', i + 1)}${icon.gem}<b>${n}</b></div>`;
   }).join('');
   openModal('daily', `<p>${t('dailyText')}</p><div class="days">${days}</div>
-    <button class="btn main" data-a="claim" ${st.ready ? '' : 'disabled'}>${t(st.ready ? 'claim' : 'tomorrow')}</button>`, {
+    <button class="btn main" data-a="claim" ${st.ready ? '' : 'disabled'}>${t(st.ready ? 'claim' : 'tomorrow')}</button>
+    ${!st.ready && engage.canRemind && !profile.reminders ? `<button class="btn" data-a="remind">${icon.gift}${t('remindMe')}</button>` : ''}`, {
     title: t('daily'),
     actions: {
       claim: () => {
         if (!P.claimDaily(profile)) return;
         sound('reward');
         save();
+        planReminders();
         refreshHome();
         showDaily();
+      },
+      remind: async () => {
+        await enableReminders();
+        if (modal?.name === 'daily') showDaily();
       },
     },
   });
@@ -662,7 +725,7 @@ function showShop(back) {
     title: t('shop'), onBack,
     actions: {
       free: async () => {
-        if (!P.freeGemsLeft(profile) || !(await watchAd())) return;
+        if (!P.freeGemsLeft(profile) || !(await watchAd('free_gems'))) return;
         P.claimFreeGems(profile);
         sound('reward');
         save();
@@ -670,6 +733,7 @@ function showShop(back) {
         scrollKeep(() => showShop(back));
       },
       buy: async (id, btn) => {
+        stats.log('buy_tap', { id });
         btn.disabled = true;
         const res = await iap.buy(id).catch(() => 'unavailable');
         if (res === 'unavailable') toast(t('unavailable'));
@@ -679,18 +743,34 @@ function showShop(back) {
   });
 }
 
+// ---------- hatırlatmalar ----------
+const planReminders = () => engage.setReminders(P.reminderPlan(profile).map((r) => ({ ...r, title: 'Vitrayo', body: t(r.text) })));
+
+async function enableReminders() {
+  profile.reminders = await engage.askPermission();
+  stats.log('reminders', { on: profile.reminders ? 1 : 0 });
+  toast(t(profile.reminders ? 'remindOn' : 'remindOff'));
+  save();
+  planReminders();
+}
+
 function showSettings() {
-  const toggle = (id) => `<div class="item"><div><b>${t(id)}</b></div>
-    <button class="switch" role="switch" aria-checked="${profile[id]}" aria-label="${t(id)}" data-a="toggle" data-v="${id}"></button></div>`;
-  openModal('settings', `${toggle('sound')}${toggle('haptics')}
+  const toggle = (id) => `<div class="item"><div><b>${t(id)}</b>${id === 'stats' ? `<small>${t('stats_d')}</small>` : ''}</div>
+    <button class="switch" role="switch" aria-checked="${!!profile[id]}" aria-label="${t(id)}" data-a="toggle" data-v="${id}"></button></div>`;
+  openModal('settings', `${toggle('sound')}${toggle('music')}${toggle('haptics')}${engage.canRemind ? toggle('reminders') : ''}${stats.available ? toggle('stats') : ''}
     <button class="btn" data-a="how">${t('howTo')}</button>
     ${native ? `<button class="btn" data-a="restore">${t('restore')}</button><button class="btn" data-a="options">${t('privacyOptions')}</button>` : ''}
     ${config.privacyPolicyUrl ? `<button class="btn plain" data-a="privacy">${t('privacy')}</button>` : ''}`, {
     title: t('settings'),
     actions: {
-      toggle: (id, el) => {
-        profile[id] = prefs[id] = !profile[id];
-        el.setAttribute('aria-checked', profile[id]);
+      toggle: async (id, el) => {
+        if (id === 'reminders' && !profile.reminders) await enableReminders();
+        else profile[id] = !profile[id];
+        if (id in prefs) prefs[id] = profile[id];
+        startAudio();
+        if (id === 'reminders') planReminders();
+        if (id === 'stats') stats.setStats(profile.stats);
+        el.setAttribute('aria-checked', !!profile[id]);
         save();
       },
       how: showHow,
@@ -721,13 +801,16 @@ async function deliver(product, id, acknowledged) {
 async function boot() {
   profile = P.loadProfile(await store.read());
   if (!PALETTES[profile.theme]) profile.theme = 'aurora';
-  Object.assign(prefs, { sound: profile.sound, haptics: profile.haptics });
+  Object.assign(prefs, { sound: profile.sound, music: profile.music, haptics: profile.haptics });
   document.documentElement.lang = lang;
   P.ensureMissions(profile);
   applyTheme(profile.theme);
   await Promise.race([document.fonts.ready, new Promise((r) => { setTimeout(r, 800); })]);
   showHome();
   document.addEventListener('contextmenu', (e) => e.preventDefault());
+  document.addEventListener('pointerdown', startAudio);
+  document.addEventListener('visibilitychange', () => { if (!busy) hush(document.hidden); });
+  planReminders(); // oyuna girince sayaç baştan başlar
   $('#app').addEventListener('click', (e) => {
     const b = e.target.closest('[data-go],[data-tool]');
     if (!b || b.disabled || busy) return;
@@ -746,7 +829,11 @@ async function boot() {
     });
     iap.initIap(deliver, refreshShop)
       .catch((e) => console.warn('iap', e));
-    ads.initAds();
+    ads.initAds().then(() => {
+      // Avrupa gibi onay istenen bölgelerde istatistik kapalı başlar, oyuncu ayarlardan açabilir.
+      profile.stats ??= ads.consentFree() ? true : null;
+      return stats.setStats(profile.stats === true);
+    });
   }
   if (import.meta.env.DEV) window.__game = { get profile() { return profile; }, get game() { return game; }, get stage() { return stage; }, settle, startGame, refreshShop, LEVELS, deliver, save };
 }

@@ -17,6 +17,16 @@ GitHub'da **Actions > Android > son çalışma > Artifacts > vitrayo-test-apk** 
 
 > **Kendi gerçek reklamlarına asla tıklama.** AdMob hesabı kapatılabilir. Kendi telefonunu AdMob'da test cihazı olarak ekle.
 
+## 3b. Oyuncu istatistikleri (ücretsiz, önerilir)
+Oyuncuların hangi bölümde bıraktığını ve hangi reklamı izlediğini görmek için:
+1. [Firebase konsolunda](https://console.firebase.google.com) proje oluştur, Google Analytics'i aç.
+2. Android uygulaması ekle, paket adına `com.vitrayo.game` yaz.
+3. Verdiği `google-services.json` dosyasını `android/app/` klasörüne koy.
+4. `monetization.json` içinde `analytics` değerini `true` yap.
+5. AdMob > Uygulama ayarları bölümünden uygulamayı Firebase'e bağla.
+
+Bakılacak olaylar: `level_start`, `level_end` (`success`, `level`), `ad_reward` (`place`), `ad_interstitial`, `buy_tap`, `tutorial_complete`. Satın almaları Firebase kendisi kaydeder.
+
 ## 4. İmza anahtarı (bir kez)
 ```
 keytool -genkeypair -v -keystore vitrayo.jks -alias vitrayo -keyalg RSA -keysize 2048 -validity 10000
@@ -39,7 +49,7 @@ GitHub > Settings > Secrets and variables > Actions altına ekle: `KEYSTORE_BASE
 
 4. Lisans testi listesine kendi Google hesabını ekle; satın almaları ücretsiz dene.
 5. Mağaza sayfası: metinler `store/magaza-metni.md`, görseller `store/` klasöründe.
-6. Uygulama içeriği formları: **Reklam içerir: evet**. Hedef yaş: **13 ve üzeri** (altını seçersen Aileler politikası devreye girer). Veri güvenliği formunda AdMob'un işlediği verileri (reklam kimliği, yaklaşık konum, etkileşim, tanılama) bildir.
+6. Uygulama içeriği formları: **Reklam içerir: evet**. Hedef yaş: **13 ve üzeri** (altını seçersen Aileler politikası devreye girer). Veri güvenliği formunda AdMob'un işlediği verileri (reklam kimliği, yaklaşık konum, etkileşim, tanılama) bildir. İstatistiği açtıysan Firebase Analytics için uygulama etkileşimleri ve cihaz kimliğini de ekle.
 7. 13 Kasım 2023'ten sonra açılmış **kişisel** hesaplarda üretime çıkmadan önce en az 12 kişiyle kesintisiz 14 gün kapalı test gerekir ([Google açıklaması](https://support.google.com/googleplay/android-developer/answer/14151465)).
 
 ## Ayar yapmak istersen
