@@ -10,3 +10,11 @@ Vitray temalı 8x8 blok bulmacası: 204 macera bölümü, sonsuz mod, 34 pencere
 - `npm run demo`: tek dosyalık web demosu
 
 Yayınlama adımları: [YAYINLAMA.md](YAYINLAMA.md)
+
+## Teneke Tank (deneme)
+
+`tank/` klasöründe, eski ev konsolu tank oyunlarının tarzında, çizimi, sesleri ve haritaları özgün bir deneme. Tek kişilik 10 bölüm, aynı telefonda iki kişilik birlikte savunma ve düello.
+
+- `npm run tank`: tarayıcıda açar
+- `npm run test:tank`: uçtan uca test
+- `node tank/tools/measure.mjs`: bölümlerin zorluk ölçümü

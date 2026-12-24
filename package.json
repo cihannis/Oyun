@@ -12,6 +12,8 @@
     "assets": "node tools/make-assets.mjs",
     "demo": "node tools/make-demo.mjs",
     "kargo": "vite kargo",
+    "tank": "vite tank",
+    "test:tank": "node tests/tank-e2e.mjs",
     "test:kargo": "node tests/kargo-e2e.mjs",
     "levels": "node tools/make-levels.mjs"
   },
