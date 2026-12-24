@@ -1,4 +1,4 @@
-// Tenekito denemesi uçtan uca: node tests/tank-e2e.mjs  (SHOTS=klasör → ekran görüntüsü)
+// Kaptank denemesi uçtan uca: node tests/tank-e2e.mjs  (SHOTS=klasör → ekran görüntüsü)
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { createServer } from 'vite';
@@ -27,7 +27,7 @@ const mid = async (page, sel) => { const b = await page.locator(sel).boundingBox
 const tests = {
   async 'menü ve parmakla sürüş, ateş, mola'() {
     const page = await open();
-    assert.equal(await page.textContent('h1'), 'Tenekito');
+    assert.equal(await page.textContent('h1'), 'Kaptank');
     await page.waitForTimeout(4000);
     await shot(page, 'menu');
     await page.click('[data-a=solo]');
@@ -70,7 +70,7 @@ const tests = {
     assert.deepEqual(await G(page, () => [window.__tank.world.players[0].stars, window.__tank.world.o.name, window.__tank.save.open]), [2, 'Dere', 2]);
     return page;
   },
-  async 'kupa kırılınca oyun biter, yeniden denenir'() {
+  async 'hazine gidince oyun biter, yeniden denenir'() {
     const page = await open();
     await page.click('[data-a=solo]');
     await begun(page);

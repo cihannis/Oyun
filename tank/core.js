@@ -1,7 +1,7 @@
 // Oyun kuralları. Çizim ve ses içermez; aynı tohum + aynı girdi = aynı oyun (ileride çevrimiçi için).
 export const W = 22; // yarım kare cinsinden
 export const H = 26;
-export const EMPTY = 0, BRICK = 1, STEEL = 2, WATER = 3, BUSH = 4, CUP = 5;
+export const EMPTY = 0, BRICK = 1, STEEL = 2, WATER = 3, BUSH = 4, CHEST = 5;
 export const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 export const DT = 1 / 60;
 const R = 0.93; // tank yarı genişliği
@@ -51,7 +51,7 @@ export class World {
     this.ids = 0;
     if (!opts.duel) {
       this.fort(BRICK);
-      for (const [x, y] of [[10, 24], [11, 24], [10, 25], [11, 25]]) this.set(x, y, CUP);
+      for (const [x, y] of [[10, 24], [11, 24], [10, 25], [11, 25]]) this.set(x, y, CHEST);
     }
     this.players = Array.from({ length: opts.duel ? 2 : opts.players ?? 1 }, (_, i) => {
       const home = opts.duel ? [[11, 25], [11, 1]][i] : [[7, 25], [15, 25]][i];
@@ -269,12 +269,12 @@ export class World {
         what = 'brick';
         this.emit('chip', cx + 0.5, cy + 0.5, { steel: v === STEEL });
       } else if (v === STEEL) what ||= 'ping';
-      else if (v === CUP) what = s.team === 1 ? 'cup' : what || 'ping'; // kendi mermin kupayı kırmaz
+      else if (v === CHEST) what = s.team === 1 ? 'chest' : what || 'ping'; // kendi mermin hazineyi kırmaz
     }
     if (!what) return;
     s.dead = true;
     this.emit(what, s.x, s.y, { dir: s.dir });
-    if (what === 'cup') this.status = 'lose';
+    if (what === 'chest') this.status = 'lose';
   }
 
   destroy(t, by) {

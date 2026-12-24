@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { World, W, H, DT, BRICK, STEEL, EMPTY, CUP, WATER, mulberry32 } from '../tank/core.js';
+import { World, W, H, DT, BRICK, STEEL, EMPTY, CHEST, WATER, mulberry32 } from '../tank/core.js';
 import { LEVELS, ARENAS } from '../tank/levels.js';
 import { makeBot } from '../tank/bot.js';
 
@@ -8,7 +8,7 @@ const BLANK = Array(13).fill('...........');
 const quiet = (o = {}) => new World({ map: BLANK, players: 1, n: 0, alive: 0, mix: 'a', seed: 1, ...o });
 const run = (w, sec, input = {}) => { for (let i = 0; i < sec / DT; i++) w.step([input]); };
 
-test('haritalar 11x13, doğuş yerleri ve kupa boş', () => {
+test('haritalar 11x13, doğuş yerleri ve hazine boş', () => {
   for (const { name, map, n, mix } of [...LEVELS, ...ARENAS]) {
     assert.equal(map.length, 13, name);
     map.forEach((r) => assert.match(r, /^[.#S~*]{11}$/, name));
@@ -42,14 +42,14 @@ test('köşe yardımı: şeride yakınken dönünce boşluğa girer', () => {
   assert.ok(p.y < 19);
 });
 
-test('kupa: düşman mermisi yıkar, oyuncununki yıkmaz', () => {
+test('hazine: düşman mermisi yıkar, oyuncununki yıkmaz', () => {
   const w = quiet();
   w.fort(EMPTY);
   const p = w.players[0];
   p.dir = 1;
   w.shoot(p); run(w, 1);
   assert.equal(w.status, 'play');
-  assert.equal(w.at(10, 25), CUP);
+  assert.equal(w.at(10, 25), CHEST);
   const e = w.tank({ team: 1, kind: 'a', x: 11, y: 18, dir: 2, on: true });
   w.shoot(e); run(w, 1);
   assert.equal(w.status, 'lose');

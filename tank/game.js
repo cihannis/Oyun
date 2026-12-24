@@ -57,16 +57,15 @@ function banner(text) {
 }
 
 // ---------- gösterge ----------
-const tin = (c) => `<svg class="mini" viewBox="0 0 24 24"><path fill="#2b2622" d="M2 5h5v17H2zM17 5h5v17h-5z"/><path fill="${c}" d="M6 7h12v13H6z"/><path fill="${c}" stroke="#2b2622" d="M10.500 1h3v9h-3z"/><circle cx="12" cy="13" r="3.600" fill="#fff" fill-opacity=".75"/></svg>`;
-const COL = ['#f7b71d', '#1fa6b8'];
+const face = (name) => `<img class="mini" src="${view.portrait(name)}" alt="">`;
 function hud() {
   if (mode === 'demo') return;
   const [a, b] = world.players;
   const duel = world.o.duel;
-  const who = (p) => (duel ? `${tin(COL[p.player])}<b>${p.score}</b>` : `${tin(COL[p.player])}<b>${Math.max(0, p.lives)}</b>`);
+  const who = (p) => (duel ? `${face(`p${p.player}`)}<b>${p.score}</b>` : `${face(`p${p.player}`)}<b>${Math.max(0, p.lives)}</b>`);
   $('#left').innerHTML = who(a);
   $('#right').innerHTML = b ? who(b) : `<b>${a.score}</b>`;
-  $('#mid').innerHTML = duel ? `<span>${ARENAS[level % ARENAS.length].name}</span>` : `<span class="foes" aria-label="Kalan düşman ${world.left}">${tin('#d5402f')}<b>${world.left}</b></span>`;
+  $('#mid').innerHTML = duel ? `<span>${ARENAS[level % ARENAS.length].name}</span>` : `<span class="foes" aria-label="Kalan korsan ${world.left}">${face('a')}<b>${world.left}</b></span>`;
 }
 
 // ---------- pencereler ----------
@@ -88,7 +87,7 @@ function menu() {
   carry = null;
   fails = 0;
   if (mode !== 'demo' || !world) start('demo', Math.floor(Math.random() * 6));
-  panel(`<h1>Tenekito</h1><p>Kupayı koru, düşman tenekeleri hurdaya çevir.</p>
+  panel(`<h1>Kaptank</h1><p>Hazineyi koru, korsanları denize dök!</p>
     <button class="main" data-a="solo">${save.open > 1 ? `Devam et<small>Bölüm ${save.open}</small>` : 'Oyna<small>Tek kişilik, 10 bölüm</small>'}</button>
     <div class="row"><button data-a="coop">Birlikte<small>2 kişi, bir telefon</small></button>
     <button data-a="duel">Düello<small>2 kişi, bir telefon</small></button></div>
@@ -128,8 +127,8 @@ function finish() {
   if (world.o.duel) {
     const w = Number(world.status[1]);
     const you = mode === 'bot';
-    play(you && w ? 'cup' : 'win');
-    return panel(`<h2 style="color:${w ? '#0d7f90' : '#b9770a'}">${you ? (w ? 'Bilgisayar kazandı' : 'Kazandın!') : w ? 'Turkuaz kazandı!' : 'Sarı kazandı!'}</h2>
+    play(you && w ? 'chest' : 'win');
+    return panel(`<h2 style="color:${w ? '#1d5bc9' : '#b26a00'}">${you ? (w ? 'Mavi Kaptan kazandı' : 'Kazandın!') : w ? 'Mavi Kaptan kazandı!' : 'Sarı Kaptan kazandı!'}</h2>
       <p class="score">${world.players[0].score} : ${world.players[1].score}</p>
       <button class="main" data-a="again">Rövanş</button><button data-a="next">Başka saha: ${ARENAS[(level + 1) % ARENAS.length].name}</button>
       <button class="plain" data-a="menu">Ana menü</button>`, { again, next: () => start(mode, level + 1), menu });
@@ -144,14 +143,14 @@ function finish() {
     if (mode === 'solo') save.open = Math.max(save.open, Math.min(LEVELS.length, level + 2));
     carry = world.players.map((p) => ({ lives: Math.max(3, p.lives), stars: p.stars, score: p.score }));
     store();
-    return panel(`<h2>${last ? 'Bütün bölümler bitti!' : `${LEVELS[level].name} temizlendi!`}</h2><p class="score">${score}</p>${record ? '<p>Yeni rekor</p>' : `<p>Rekor ${save.best}</p>`}
+    return panel(`<h2>${last ? 'Bütün korsanları yendin!' : `${LEVELS[level].name} temizlendi!`}</h2><p class="score">${score}</p>${record ? '<p>Yeni rekor</p>' : `<p>Rekor ${save.best}</p>`}
       ${last ? '' : `<button class="main" data-a="next">Sonraki: ${LEVELS[level + 1].name}</button>`}<button class="${last ? 'main' : 'plain'}" data-a="menu">Ana menü</button>`, { next: () => start(mode, level + 1), menu });
   }
   store();
-  const cup = world.players.some((p) => p.lives > 0);
+  const loot = world.players.some((p) => p.lives > 0);
   carry = null;
   fails++;
-  panel(`<h2>${cup ? 'Kupa kırıldı!' : 'Tankların bitti'}</h2><p class="score">${score}</p><p>${cup ? 'Düşman mermisi kupaya değince oyun biter. Önündeki tuğlaları koru.' : `Kalan düşman: ${world.left}`}</p>
+  panel(`<h2>${loot ? 'Hazine gitti!' : 'Tankların bitti'}</h2><p class="score">${score}</p><p>${loot ? 'Korsan güllesi hazineye değince oyun biter. Önündeki sandıkları koru.' : `Kalan korsan: ${world.left}`}</p>
     <button class="main" data-a="again">Yeniden dene</button><button class="plain" data-a="menu">Ana menü</button>`, { again, menu });
 }
 
@@ -192,8 +191,8 @@ function finish() {
     oy = e.clientY;
     const lx = flip > 0 ? ox - r.left : r.right - ox;
     const ly = flip > 0 ? oy - r.top : r.bottom - oy;
-    base.style.left = `${Math.min(r.width - 58, Math.max(58, lx))}px`;
-    base.style.top = `${Math.min(r.height - 58, Math.max(58, ly))}px`;
+    base.style.left = `${Math.min(r.width - 66, Math.max(66, lx))}px`;
+    base.style.top = `${Math.min(r.height - 66, Math.max(66, ly))}px`;
     zone.classList.add('on');
   });
   zone.addEventListener('pointermove', (e) => e.pointerId === id && move(e));
@@ -258,7 +257,7 @@ document.addEventListener('visibilitychange', () => document.hidden && pause());
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------- döngü ----------
-const LOUD = { shot: 1, brick: 1, ping: 1, clash: 1, dent: 1, boom: 1, cup: 1, gift: 1, take: 1 };
+const LOUD = { shot: 1, brick: 1, ping: 1, clash: 1, dent: 1, boom: 1, chest: 1, gift: 1, take: 1 };
 function resize() {
   const s = $('#stage');
   view.layout(s.clientWidth, s.clientHeight);
@@ -284,6 +283,7 @@ function tick(now) {
     for (const e of world.events.splice(0)) {
       view.react(e);
       if (mode !== 'demo' && LOUD[e.type]) play(e.type === 'shot' && e.player === undefined ? 'foeShot' : e.type);
+      if (mode !== 'demo' && e.type === 'boom' && e.tank.kind !== 'p') play('coin');
       if (mode !== 'demo' && e.tank?.kind === 'p' && e.type === 'boom') navigator.vibrate?.(60);
       hud();
     }

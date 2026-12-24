@@ -60,10 +60,14 @@ const S = {
   clash: () => { tone(1300, { to: 2400, d: 0.08, v: 0.08, type: 'triangle' }); noise({ d: 0.08, v: 0.14, f: 5000 }); },
   dent: () => { tone(620, { to: 380, d: 0.14, v: 0.13, type: 'triangle' }); tone(930, { d: 0.1, v: 0.05, type: 'triangle' }); },
   boom: () => { noise({ d: 0.42, v: 0.5, f: 1400, to: 120 }); tone(120, { to: 38, d: 0.36, v: 0.34, type: 'triangle' }); [0, 1, 2].forEach((i) => tone(700 + Math.random() * 900, { at: 0.12 + i * 0.09, d: 0.07, v: 0.05, type: 'triangle' })); },
-  cup: () => { S.boom(); tune([12, 11, 9, 7, 4, 0], 0.15, 0.13); },
+  chest: () => { S.boom(); tune([12, 11, 9, 7, 4, 0], 0.15, 0.13); },
   gift: () => tune([12, 16, 19], 0.06, 0.08),
   take: () => tune([7, 12, 16, 19, 24], 0.055, 0.12),
-  start: () => tune([0, 0, 7, 0, 12, 0, 7, 12, 16, 19], 0.1, 0.13),
+  coin: () => { tone(1568, { at: 0.16, d: 0.07, v: 0.07, type: 'triangle' }); tone(2093, { at: 0.23, d: 0.2, v: 0.07, type: 'triangle' }); },
+  start: () => { // gemi çanı, ardından denizci ezgisi
+    for (const at of [0, 0.24]) { tone(1046, { at, d: 0.7, v: 0.1, type: 'sine' }); tone(2512, { at, d: 0.4, v: 0.04, type: 'sine' }); }
+    [[7, 0.6], [12, 0.75], [12, 0.9], [14, 1], [16, 1.1], [12, 1.25], [19, 1.4]].forEach(([n, at]) => tone(262 * 2 ** (n / 12), { at, d: 0.16, v: 0.1, type: 'triangle' }));
+  },
   win: () => tune([12, 16, 19, 0, 16, 19, 24, 0, 24], 0.12, 0.13),
   tap: () => tone(520, { to: 640, d: 0.05, v: 0.08, type: 'triangle' }),
 };
@@ -72,7 +76,7 @@ export function play(name) {
   S[name]?.();
 }
 
-/** Kurmalı oyuncak tıkırtısı: hareket ederken hızlanır. */
+/** Tekne motoru pıtırtısı: hareket ederken hızlanır. */
 export function motor(level) {
   if (!ctx || ctx.state !== 'running') return;
   if (!engine) {

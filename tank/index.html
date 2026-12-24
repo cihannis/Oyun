@@ -2,8 +2,8 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>Tenekito</title>
-<meta name="claude:search" content="Tenekito, eski atari salonu ve ev konsolu tank oyunlarının tarzında bir deneme. Kurmalı teneke oyuncak tankla tuğla duvarları kırar, kupayı korur, düşman tankları yok edersin. Tek kişilik 10 bölüm, aynı telefonda iki kişilik birlikte savunma ve düello var. Kırmızı kilim ve ahşap zemin üstünde yukarıdan görünen arcade tank battle, top-down shooter.">
+<title>Kaptank</title>
+<meta name="claude:search" content="Kaptank, eski ev konsolu tank oyunlarının tarzında bir ada savaşı. Kaptan şapkalı tankla sandıkları kırar, hazineyi korur, korsan tankları yok edersin. Tek kişilik 10 bölüm, aynı telefonda iki kişilik birlikte savunma ve düello var. Turkuaz deniz, kumsal ve palmiyeler, yukarıdan görünen arcade tank battle, top-down shooter, pirates.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Nunito:wght@700;800&display=swap">
 <style>
@@ -11,48 +11,51 @@
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; overflow: hidden; }
 body {
-  color-scheme: light; color: #fff3da; font: 700 16px/1.35 Nunito, system-ui, sans-serif; user-select: none; -webkit-user-select: none; touch-action: none;
-  background: #a3262a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72'%3E%3Cpath fill='%238a1c22' d='M36 0l36 36-36 36L0 36z'/%3E%3Cpath fill='%23c23a30' d='M36 10l26 26-26 26-26-26z'/%3E%3Cpath fill='%231f3f5b' d='M36 18l18 18-18 18-18-18z'/%3E%3Cpath fill='%23e2b04a' d='M36 26l10 10-10 10-10-10z'/%3E%3Cpath fill='%23a3262a' d='M36 31l5 5-5 5-5-5z'/%3E%3Cpath fill='%23e2b04a' d='M0 31l5 5-5 5zM72 31l-5 5 5 5zM31 0l5 5 5-5zM31 72l5-5 5 5z'/%3E%3C/svg%3E") center / 72px;
+  color-scheme: light; color: #fffaf0; font: 700 16px/1.35 Nunito, system-ui, sans-serif; user-select: none; -webkit-user-select: none; touch-action: none;
+  background: #1099b2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='72'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath stroke='%2323aec2' stroke-width='5' d='M-8 20q15-13 30 0t30 0M52 56q15-13 30 0t30 0'/%3E%3Cpath stroke='%2377dce0' stroke-width='3' d='M66 16q10-9 20 0t20 0M6 52q10-9 20 0t20 0'/%3E%3C/g%3E%3C/svg%3E") center / 120px;
 }
 main { height: 100%; max-width: 620px; margin: 0 auto; display: flex; flex-direction: column; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 header { display: grid; grid-template-columns: 1fr auto 1fr 46px; align-items: center; gap: 10px; padding: 6px 10px 4px; font: 800 24px/1 "Baloo 2", Nunito, sans-serif; }
-header > div { line-height: 1; display: flex; align-items: center; gap: 7px; background: #3d0f14; border-radius: 12px; padding: 5px 13px; min-height: 38px; justify-self: start; }
+header > div { line-height: 1; display: flex; align-items: center; gap: 7px; background: #0a4554; border-radius: 12px; padding: 5px 13px; min-height: 38px; justify-self: start; }
 #mid { justify-self: center; }
 #mid span { display: flex; align-items: center; gap: 7px; }
 #right { justify-self: end; }
-.mini { width: 24px; height: 24px; }
+.mini { width: 38px; height: 38px; margin: -7px -5px -7px -9px; }
 #stage { flex: 1; min-height: 0; position: relative; }
 #stage canvas { position: absolute; inset: 0; }
-#banner { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); white-space: nowrap; background: #3d0f14; color: #ffd45e; border: 3px solid #e9b64c; border-radius: 16px; padding: 10px 22px; font: 800 27px/1.1 "Baloo 2", Nunito, sans-serif; pointer-events: none; animation: banner 1.5s both; }
+#banner { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); white-space: nowrap; background: #0a4554; color: #ffe08a; border: 3px solid #cf8a42; border-radius: 16px; padding: 10px 22px; font: 800 27px/1.1 "Baloo 2", Nunito, sans-serif; pointer-events: none; animation: banner 1.5s both; }
 @keyframes banner { 0% { opacity: 0; scale: .5; } 14%, 80% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1.1; visibility: hidden; } }
 button { font: inherit; color: inherit; border: 0; cursor: pointer; padding: 0; background: none; touch-action: none; }
 button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-#pause { width: 46px; height: 44px; border-radius: 12px; background: #3d0f14; display: grid; place-items: center; }
-#pause svg { width: 22px; fill: #ffd45e; }
+#pause { width: 46px; height: 44px; border-radius: 12px; background: #0a4554; display: grid; place-items: center; }
+#pause svg { width: 22px; fill: #ffe08a; }
 .pad { display: grid; grid-template-columns: 1.25fr 1fr; height: clamp(150px, 25vh, 230px); flex: none; }
 .pad.far { display: none; rotate: 180deg; }
 .two .pad { height: clamp(116px, 18vh, 170px); }
 .two .pad.far { display: grid; }
 .stick { position: relative; touch-action: none; }
-.stick i { position: absolute; left: 44%; top: 50%; width: 116px; height: 116px; margin: -58px; border-radius: 50%; background: #3d0f14e0; box-shadow: inset 0 0 0 4px #e9b64c, 0 6px 14px #2a040880; }
-.stick i::before { content: ""; position: absolute; inset: 9px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%23e9b64c' stroke='%23e9b64c' stroke-width='4' stroke-linejoin='round' d='M50 5l9 11H41zM50 95l9-11H41zM5 50l11-9v18zM95 50l-11-9v18z'/%3E%3C/svg%3E"); }
-.stick b { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff6d2, #f7b71d 45%, #b06f0a); box-shadow: 0 4px 8px #2a0408a0; }
-.far .stick b { background: radial-gradient(circle at 36% 30%, #e6ffff, #1fa6b8 45%, #0c6573); }
-.fire { place-self: center; width: 104px; height: 104px; border-radius: 50%; background: radial-gradient(circle at 36% 28%, #ff9a7a, #e23a26 46%, #9c1710); box-shadow: 0 0 0 5px #3d0f14, 0 0 0 9px #e9b64c, 0 12px 16px #2a040890; font: 800 24px/1 "Baloo 2", Nunito, sans-serif; text-shadow: 0 2px 0 #7a120c; }
+.stick i { position: absolute; left: 44%; top: 50%; width: 140px; height: 140px; margin: -70px; filter: drop-shadow(0 6px 7px #04344680); }
+.stick i::before { content: ""; position: absolute; inset: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 140'%3E%3Cg stroke-linecap='round'%3E%3Cpath stroke='%235f3210' stroke-width='15' d='M70 10v120M10 70h120M28 28l84 84M112 28l-84 84'/%3E%3Cpath stroke='%23b46c2e' stroke-width='9' d='M70 9v120M10 69h120M28 27l84 84M112 27l-84 84'/%3E%3C/g%3E%3Ccircle cx='70' cy='71' r='44' fill='%23093f4d' fill-opacity='.8' stroke='%235f3210' stroke-width='17'/%3E%3Ccircle cx='70' cy='70' r='44' fill='none' stroke='%23cf8a42' stroke-width='12'/%3E%3Cpath fill='%23fff1d2' d='M70 19l8 11H62zM70 121l8-11H62zM19 70l11-8v16zM121 70l-11-8v16z'/%3E%3C/svg%3E"); }
+.two .stick i { width: 122px; height: 122px; margin: -61px; }
+.stick b { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff6d2, #ffb91f 45%, #b8700a); box-shadow: 0 4px 8px #04344690; }
+.far .stick b { background: radial-gradient(circle at 36% 30%, #e6f2ff, #2f74e8 45%, #153f93); }
+.fire { place-self: center; width: 104px; height: 104px; border-radius: 50%; background: radial-gradient(circle at 36% 28%, #ff9a7a, #e23a26 46%, #9c1710); box-shadow: 0 0 0 5px #fff1d2, 0 0 0 9px #b46c2e, 0 12px 14px #04344680; font: 800 24px/1 "Baloo 2", Nunito, sans-serif; text-shadow: 0 2px 0 #7a120c; }
 .two .fire { width: 86px; height: 86px; font-size: 20px; }
 .fire.on { transform: translateY(4px) scale(.95); filter: brightness(1.12); }
 .demo header, .demo .pad { display: none; }
 .demo main { padding-bottom: 292px; }
-#panel { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: #2a0408a8; overflow: auto; }
-.demo #panel { background: linear-gradient(#2a040800 calc(100% - 430px), #2a0408e6 calc(100% - 270px)); place-items: end center; }
-#panel section { width: 100%; max-width: 390px; display: grid; gap: 10px; text-align: center; background: #fff3da; color: #3d0f14; border-radius: 22px; padding: 22px 18px 18px; box-shadow: 0 0 0 5px #e9b64c, 0 20px 40px #2a0408c0; animation: up .28s cubic-bezier(.2, .9, .3, 1.2); }
+#panel { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: #043446a8; overflow: auto; }
+.demo #panel { background: linear-gradient(#04344600 calc(100% - 430px), #043446e6 calc(100% - 270px)); place-items: end center; }
+#panel section { width: 100%; max-width: 390px; display: grid; gap: 10px; text-align: center; background: #fff3da; color: #0a4554; border-radius: 22px; padding: 22px 18px 18px; box-shadow: 0 0 0 5px #cf8a42, 0 20px 40px #043446c0; animation: up .28s cubic-bezier(.2, .9, .3, 1.2); }
+#panel h1 { position: relative; justify-self: center; }
+#panel h1::before { content: ""; position: absolute; left: -.2em; top: -.38em; width: .92em; height: .62em; rotate: -16deg; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 92 62'%3E%3Cpath fill='%23fff' stroke='%230a4554' stroke-width='4' stroke-linejoin='round' d='M8 26C4 8 30 3 46 3s42 5 38 23L72 40H20z'/%3E%3Cpath fill='%23dbe6ec' d='M12 27c16 6 52 6 68 0l-8 12H20z'/%3E%3Cpath fill='%231d3f7a' stroke='%230a4554' stroke-width='4' stroke-linejoin='round' d='M18 37h56v11H18z'/%3E%3Cpath fill='%23121a28' stroke='%230a4554' stroke-width='3' d='M14 48h64c-8 13-56 13-64 0z'/%3E%3Ccircle cx='46' cy='37' r='9' fill='%23ffd34a' stroke='%23965f08' stroke-width='3'/%3E%3C/svg%3E") center / contain no-repeat; }
 .demo #panel section { background: none; box-shadow: none; color: #fff3da; padding: 0 4px calc(env(safe-area-inset-bottom, 0px) + 6px); }
-#panel h1 { margin: 0; font: 800 clamp(54px, 17vw, 74px)/.95 "Baloo 2", Nunito, sans-serif; color: #ffd45e; text-shadow: 0 3px 0 #b3301e, 0 7px 0 #3d0f14, 0 12px 20px #2a0408; }
+#panel h1 { margin: 0; font: 800 clamp(54px, 17vw, 74px)/.95 "Baloo 2", Nunito, sans-serif; color: #fff; text-shadow: 0 3px 0 #e23a26, 0 7px 0 #0a4554, 0 12px 20px #043446; }
 #panel h2 { margin: 0; font: 800 31px/1.08 "Baloo 2", Nunito, sans-serif; }
 #panel p { margin: 0; }
 #panel .score { font: 800 46px/1 "Baloo 2", Nunito, sans-serif; color: #c8361f; }
-#panel button { min-height: 52px; border-radius: 15px; padding: 7px 10px; font-size: 18px; font-weight: 800; background: #f1d9a6; color: #3d0f14; box-shadow: 0 4px 0 #c79a4e; display: grid; place-content: center; justify-items: center; line-height: 1.15; }
-#panel button:active { transform: translateY(3px); box-shadow: 0 1px 0 #c79a4e; }
+#panel button { min-height: 52px; border-radius: 15px; padding: 7px 10px; font-size: 18px; font-weight: 800; background: #ffd982; color: #0a4554; box-shadow: 0 4px 0 #cf9433; display: grid; place-content: center; justify-items: center; line-height: 1.15; }
+#panel button:active { transform: translateY(3px); box-shadow: 0 1px 0 #cf9433; }
 #panel button.main { background: #e23a26; color: #fff; box-shadow: 0 5px 0 #8c150e; font-size: 23px; min-height: 62px; }
 #panel button.plain { background: none; box-shadow: none; color: inherit; min-height: 44px; }
 #panel button:disabled { opacity: .4; }
@@ -62,7 +65,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 #panel .grid button { padding: 6px 1px; font: 800 25px/1 "Baloo 2", Nunito, sans-serif; }
 #panel .grid small { font: 700 13px/1.2 Nunito, sans-serif; letter-spacing: -.02em; }
 @keyframes up { from { transform: translateY(36px); opacity: 0; } }
-.hint { display: none; margin: 8px auto; padding: 7px 16px; border-radius: 12px; background: #3d0f14; text-align: center; }
+.hint { display: none; margin: 8px auto; padding: 7px 16px; border-radius: 12px; background: #0a4554; text-align: center; }
 .keys .pad.pad { display: none; }
 .keys .hint { display: block; }
 .demo .hint, .two .hint .one, body:not(.two) .hint .pair { display: none; }
@@ -71,12 +74,12 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 </head>
 <body class="demo">
 <main>
-  <div class="pad far"><div class="stick"><i><b></b></i></div><button class="fire" aria-label="Ateş, turkuaz oyuncu">Ateş</button></div>
+  <div class="pad far"><div class="stick"><i><b></b></i></div><button class="fire" aria-label="Ateş, mavi oyuncu">Ateş</button></div>
   <header><div id="left"></div><div id="mid"></div><div id="right"></div>
     <button id="pause" aria-label="Mola"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button></header>
   <div id="stage"><canvas></canvas><div id="banner" role="status" hidden></div></div>
   <div class="pad near"><div class="stick"><i><b></b></i></div><button class="fire" aria-label="Ateş">Ateş</button></div>
-  <p class="hint"><span class="one">Sür: ok tuşları ya da WASD. Ateş: boşluk ya da Enter</span><span class="pair">Sarı: ok tuşları ve Enter. Turkuaz: WASD ve boşluk</span></p>
+  <p class="hint"><span class="one">Sür: ok tuşları ya da WASD. Ateş: boşluk ya da Enter</span><span class="pair">Sarı: ok tuşları ve Enter. Mavi: WASD ve boşluk</span></p>
 </main>
 <div id="panel"></div>
 <script type="module" src="game.js"></script>

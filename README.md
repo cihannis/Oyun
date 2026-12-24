@@ -11,9 +11,9 @@ Vitray temalı 8x8 blok bulmacası: 204 macera bölümü, sonsuz mod, 34 pencere
 
 Yayınlama adımları: [YAYINLAMA.md](YAYINLAMA.md)
 
-## Tenekito (deneme)
+## Kaptank (deneme)
 
-`tank/` klasöründe, eski ev konsolu tank oyunlarının tarzında, çizimi, sesleri ve haritaları özgün bir deneme. Tek kişilik 10 bölüm, aynı telefonda iki kişilik birlikte savunma ve düello.
+`tank/` klasöründe, eski ev konsolu tank oyunlarının tarzında, çizimi, sesleri ve haritaları özgün bir deneme. Kaptan tanklar adadaki hazineyi korsan tanklardan korur. Tek kişilik 10 bölüm, aynı telefonda iki kişilik birlikte savunma ve düello.
 
 - `npm run tank`: tarayıcıda açar
 - `npm run test:tank`: uçtan uca test

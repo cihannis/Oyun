@@ -1,5 +1,5 @@
 // Bilgisayar oyuncusu: düelloda rakip, açılışta gösteri, testlerde deneme oyuncusu.
-import { W, H, DIRS, BRICK, STEEL, CUP, EMPTY, BUSH } from './core.js';
+import { W, H, DIRS, BRICK, STEEL, CHEST, EMPTY, BUSH } from './core.js';
 
 const cols = W - 1;
 const key = (x, y) => (y - 1) * cols + x - 1;
@@ -30,7 +30,7 @@ function route(world, me, target) {
     for (let k = 1; k < Math.abs(horizontal ? dx : dy); k++) {
       for (const o of [-1, 0]) {
         const v = horizontal ? world.at(x + s * k + (s < 0 ? 0 : -1), y + o) : world.at(x + o, y + s * k + (s < 0 ? 0 : -1));
-        if (v === STEEL || v === CUP) return -1;
+        if (v === STEEL || v === CHEST) return -1;
       }
     }
     return horizontal ? (s > 0 ? 1 : 3) : s > 0 ? 2 : 0;
