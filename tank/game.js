@@ -88,7 +88,7 @@ function menu() {
   carry = null;
   fails = 0;
   if (mode !== 'demo' || !world) start('demo', Math.floor(Math.random() * 6));
-  panel(`<h1>Teneke Tank</h1><p>Kupayı koru, düşman tenekeleri hurdaya çevir.</p>
+  panel(`<h1>Tenekito</h1><p>Kupayı koru, düşman tenekeleri hurdaya çevir.</p>
     <button class="main" data-a="solo">${save.open > 1 ? `Devam et<small>Bölüm ${save.open}</small>` : 'Oyna<small>Tek kişilik, 10 bölüm</small>'}</button>
     <div class="row"><button data-a="coop">Birlikte<small>2 kişi, bir telefon</small></button>
     <button data-a="duel">Düello<small>2 kişi, bir telefon</small></button></div>

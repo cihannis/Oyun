@@ -1,4 +1,4 @@
-// Teneke Tank denemesi uçtan uca: node tests/tank-e2e.mjs  (SHOTS=klasör → ekran görüntüsü)
+// Tenekito denemesi uçtan uca: node tests/tank-e2e.mjs  (SHOTS=klasör → ekran görüntüsü)
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { createServer } from 'vite';
@@ -27,6 +27,7 @@ const mid = async (page, sel) => { const b = await page.locator(sel).boundingBox
 const tests = {
   async 'menü ve parmakla sürüş, ateş, mola'() {
     const page = await open();
+    assert.equal(await page.textContent('h1'), 'Tenekito');
     await page.waitForTimeout(4000);
     await shot(page, 'menu');
     await page.click('[data-a=solo]');
