@@ -18,3 +18,12 @@ Yayınlama adımları: [YAYINLAMA.md](YAYINLAMA.md)
 - `npm run tank`: tarayıcıda açar
 - `npm run test:tank`: uçtan uca test
 - `node tank/tools/measure.mjs`: bölümlerin zorluk ölçümü
+
+## Gölge Timi (deneme)
+
+`golge/index.html`: tek dosyalık, dokunmatik gizlilik ve taktik oyunu. Yeşil Bere ve Nişancı gece bir üsse sızar, radarı sabote eder, çıkışa ulaşır. Çizim, ses ve harita kodla üretilir; dışarıdan dosya istemez. Kurallar `<script id="core">` içindedir ve ekrandan bağımsız test edilir. "Gölge Timi" çalışma adıdır.
+
+- `npm run golge`: tarayıcıda açar (dosyaya çift tıklamak da yeter)
+- `npm run test:golge`: gerçek dokunuşlarla uçtan uca test (Playwright gerekir)
+
+Simgeler Lucide (ISC); yazı tipleri Saira Stencil One ve Barlow Condensed (SIL OFL).

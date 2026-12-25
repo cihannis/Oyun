@@ -13,6 +13,8 @@
     "demo": "node tools/make-demo.mjs",
     "kargo": "vite kargo",
     "tank": "vite tank",
+    "golge": "vite golge",
+    "test:golge": "node tests/golge-e2e.mjs",
     "test:tank": "node tests/tank-e2e.mjs",
     "test:kargo": "node tests/kargo-e2e.mjs",
     "levels": "node tools/make-levels.mjs"
