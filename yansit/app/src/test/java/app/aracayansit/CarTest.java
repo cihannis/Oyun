@@ -39,6 +39,12 @@ public class CarTest {
         return mp;
     }
 
+    @Test public void sadeSurumErisilebilirlikIstemez() throws Exception {
+        android.content.pm.ServiceInfo[] all = car.getPackageManager().getPackageInfo(car.getPackageName(), android.content.pm.PackageManager.GET_SERVICES).services;
+        boolean has = false;
+        for (android.content.pm.ServiceInfo i : all) has |= android.Manifest.permission.BIND_ACCESSIBILITY_SERVICE.equals(i.permission);
+        assertEquals(car.getResources().getBoolean(R.bool.touch), has);
+    }
     @Test public void baslamadanYolGosterir() {
         MessageTemplate t = (MessageTemplate) new MirrorScreen(car).onGetTemplate();
         t.getActions().get(0).getOnClickDelegate().sendClick(new androidx.car.app.OnDoneCallback() {});

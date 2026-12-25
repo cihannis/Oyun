@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
             if (on && !Settings.canDrawOverlays(this)) startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
             MirrorService.refreshWide();
         });
+        findViewById(R.id.touch).setVisibility(getResources().getBoolean(R.bool.touch) ? View.VISIBLE : View.GONE);
         findViewById(R.id.touch).setOnClickListener(v -> { show(); touchSettings(); });
         car = new CarConnection(this).getType();
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)

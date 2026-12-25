@@ -3,8 +3,9 @@
 Telefon ekranını Android Auto üzerinden araç ekranında gösteren Android uygulaması (Android 8+).
 
 - Android Auto'da `NavigationTemplate` yüzeyi açar, `MediaProjection` görüntüsünü bu yüzeye verir.
+- İki çeşidi var: `sade` (Erişilebilirlik izni istemez) ve `dokunmatik` (araçtan dokunma).
 - İsteğe bağlı: telefonu yatay tutma (diğer uygulamaların üzerinde gösterme izni), araçtan dokunma (Erişilebilirlik izni). Hiçbir veri toplanmaz; uygulamanın internet izni yoktur.
-- `ANDROID_HOME` ayarlıyken: `./gradlew testDebugUnitTest lintDebug assembleRelease bundleRelease`
+- `ANDROID_HOME` ayarlıyken: `./gradlew testSadeDebugUnitTest testDokunmatikDebugUnitTest lintSadeDebug assembleRelease bundleRelease`
 - Sürüm dosyası deneme anahtarıyla imzalanır. Mağaza sürümü için ayrı anahtar gerekir.
 
 ## Araca kurma

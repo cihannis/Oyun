@@ -6,8 +6,13 @@ android {
         applicationId 'app.aracayansit'
         minSdk 26
         targetSdk 36
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.1'
+    }
+    flavorDimensions += 'ozellik'
+    productFlavors {
+        sade { dimension 'ozellik' }        // Erişilebilirlik izni yok: Play Protect dosyadan kurulumu engellemez
+        dokunmatik { dimension 'ozellik' }  // araç ekranından dokunma; yalnız Play üzerinden kurulmalı
     }
     buildTypes {
         // Deneme anahtarı: Play'in "dahili uygulama paylaşımı" bunu kabul eder. Mağaza sürümü için ayrı anahtar gerekir.
