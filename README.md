@@ -27,3 +27,7 @@ Yayınlama adımları: [YAYINLAMA.md](YAYINLAMA.md)
 - `npm run test:golge`: gerçek dokunuşlarla uçtan uca test (Playwright gerekir)
 
 Simgeler Lucide (ISC); yazı tipleri Saira Stencil One ve Barlow Condensed (SIL OFL).
+
+## Araca Yansıt
+
+`yansit/`: telefon ekranını Android Auto üzerinden araca yansıtan ayrı Android uygulaması. Ayrıntılar: [yansit/README.md](yansit/README.md)

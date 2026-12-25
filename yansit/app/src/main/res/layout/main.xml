@@ -1,0 +1,12 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:fitsSystemWindows="true" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/app_name" android:textColor="@color/text" android:textSize="32sp" android:textStyle="bold" />
+        <TextView android:id="@+id/warn" style="@style/Card" android:textColor="@color/accent" android:visibility="gone" />
+        <TextView android:id="@+id/status" style="@style/Card" android:accessibilityLiveRegion="polite" />
+        <Button android:id="@+id/go" android:layout_width="match_parent" android:layout_height="68dp" android:layout_marginTop="16dp" android:background="@drawable/button" android:textAllCaps="false" android:textColor="@color/bg" android:textSize="21sp" android:textStyle="bold" />
+        <Switch android:id="@+id/wide" style="@style/Card" android:minHeight="64dp" android:text="Telefonu yatay tut\nGörüntü araç ekranını doldurur" />
+        <Switch android:id="@+id/touch" style="@style/Card" android:minHeight="64dp" android:text="Araç ekranından dokun\nTelefonu araçtan kullanırsın" />
+        <TextView style="@style/Card" android:text="1. Telefonu araca bağla, Android Auto açılsın.\n2. Burada Yansıtmayı başlat\'a dokun ve “Tüm ekran”ı seç.\n3. Araç ekranında Araca Yansıt simgesini aç.\n\nTelefon kilitlenirse yansıtma durabilir. Netflix gibi korumalı uygulamalar siyah görünür." />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="Sürerken video izleme, telefonla uğraşma. Ayarları araç dururken yap." android:textColor="@color/soft" android:textSize="15sp" />
+    </LinearLayout>
+</ScrollView>

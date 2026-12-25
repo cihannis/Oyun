@@ -1,0 +1,29 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'app.aracayansit'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'app.aracayansit'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+    buildTypes {
+        // Deneme anahtarı: Play'in "dahili uygulama paylaşımı" bunu kabul eder. Mağaza sürümü için ayrı anahtar gerekir.
+        release { signingConfig signingConfigs.debug }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    testOptions.unitTests {
+        includeAndroidResources = true
+        all { systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2' }
+    }
+}
+dependencies {
+    implementation 'androidx.car.app:app:1.7.0'
+    implementation 'androidx.car.app:app-projected:1.7.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.16'
+    testImplementation 'androidx.car.app:app-testing:1.7.0'
+    testImplementation 'org.mockito:mockito-core:5.18.0'
+}

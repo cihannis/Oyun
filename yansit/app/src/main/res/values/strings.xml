@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Araca Yansıt</string>
+    <string name="touch_label">Araca Yansıt: araçtan dokunma</string>
+    <string name="touch_desc">Araç ekranına yaptığın dokunuş ve kaydırmaları telefonda uygular. Ekrandaki yazıları okumaz, hiçbir bilgi toplamaz ya da göndermez.</string>
+</resources>

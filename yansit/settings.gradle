@@ -1,0 +1,10 @@
+pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement {
+    repositories {
+        google()
+        maven { url = 'https://maven-central.storage-download.googleapis.com/maven2' } // Google'ın Maven Central yansısı
+        mavenCentral()
+    }
+}
+rootProject.name = 'AracaYansit'
+include ':app'
